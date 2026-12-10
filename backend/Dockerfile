@@ -2,7 +2,8 @@ FROM python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     EMBEDDING_MODEL_PATH=/opt/models/all-MiniLM-L6-v2 TOKENIZERS_PARALLELISM=false \
-    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+    OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    HF_HOME=/tmp/huggingface TRANSFORMERS_CACHE=/tmp/huggingface
 RUN rm -f /etc/apt/sources.list.d/debian.sources && printf '%s\n' \
     'deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/20261209T000000Z bookworm main' \
     'deb [check-valid-until=no] https://snapshot.debian.org/archive/debian-security/20261209T000000Z bookworm-security main' \
@@ -21,6 +22,7 @@ COPY migrations_core ./migrations_core
 COPY alembic-core.ini ./
 COPY start_render.sh ./
 RUN chmod 0555 ./start_render.sh
+RUN mkdir -p /tmp/huggingface && chmod 0777 /tmp/huggingface
 RUN groupadd -g 20000 runner-socket && useradd -u 10001 -g 20000 -M appuser
 USER 10001:20000
 EXPOSE 8000
