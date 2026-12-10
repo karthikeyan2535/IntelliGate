@@ -35,7 +35,7 @@ services:
         sync: false
 
   - type: web
-    name: intelligate-web
+    name: intelligate-router
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
