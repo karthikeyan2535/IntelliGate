@@ -1,5 +1,6 @@
 """Single-process production release with core coding routes only."""
 import asyncio
+import json
 import os
 import time
 from collections import deque
@@ -168,7 +169,12 @@ def create_private_app(runner=None, validate_startup=True):
             await engine.dispose()
 
     app = FastAPI(title="IntelliGate Private", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-    origins = [item.strip() for item in os.environ.get("CORS_ORIGINS", "").split(",") if item.strip()]
+    raw_origins = os.environ.get("CORS_ORIGINS", "")
+    try:
+        parsed_origins = json.loads(raw_origins) if raw_origins.lstrip().startswith("[") else raw_origins.split(",")
+    except json.JSONDecodeError:
+        parsed_origins = raw_origins.split(",")
+    origins = [item.strip() for item in parsed_origins if isinstance(item, str) and item.strip()]
     if origins:
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
                            allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
