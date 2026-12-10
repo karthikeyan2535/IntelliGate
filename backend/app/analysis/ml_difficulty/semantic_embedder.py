@@ -10,11 +10,14 @@ Features:
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import pickle
 import re
 from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 
 class SemanticEmbedder:
@@ -79,6 +82,7 @@ class SemanticEmbedder:
             return self._model
         except Exception as e:
             # If offline or downloading failed, we will fall back to deterministic projection
+            logger.exception("Failed to load bundled SentenceTransformer model")
             return None
 
     def _get_onnx_model(self, model_path: str):

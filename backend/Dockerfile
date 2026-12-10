@@ -14,6 +14,7 @@ COPY requirements.lock ./
 RUN python -m pip install --only-binary=:all: -r requirements.lock && python -m pip check
 COPY download_models.py ./
 RUN python download_models.py
+RUN chmod -R a+rwX /opt/models
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 COPY app ./app
 COPY models.sha256 ./
