@@ -109,6 +109,9 @@ def create_private_app(runner=None, validate_startup=True):
     elif os.environ.get("EXECUTION_BACKEND") == "piston":
         from app.execution.piston import PistonExecutor
         isolated = PistonExecutor()
+    elif os.environ.get("EXECUTION_BACKEND") == "jdoodle":
+        from app.execution.jdoodle import JDoodleExecutor
+        isolated = JDoodleExecutor()
     else:
         isolated = RemoteExecutor()
     enabled = {item.strip() for item in os.environ.get("ENABLED_MODELS", "").split(",") if item.strip()}

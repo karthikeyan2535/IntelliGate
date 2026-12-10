@@ -14,16 +14,16 @@ services:
       - key: PORT
         value: "10000"
       - key: EXECUTION_BACKEND
-        value: piston
+        value: jdoodle
       - key: DATABASE_POOL_SIZE
         value: "2"
       - key: DATABASE_MAX_OVERFLOW
         value: "0"
       - key: REQUESTS_PER_MINUTE
         value: "20"
-      - key: PISTON_URL
+      - key: JDOODLE_CLIENT_ID
         sync: false
-      - key: PISTON_API_KEY
+      - key: JDOODLE_CLIENT_SECRET
         sync: false
       - key: ENABLED_MODELS
         sync: false
