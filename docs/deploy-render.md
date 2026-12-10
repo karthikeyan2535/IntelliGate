@@ -1,7 +1,7 @@
 # Render deployment
 
 This deployment uses a Render Static Site for the React client, a Render Web
-Service for FastAPI, Neon PostgreSQL, and Render Sandboxes for isolated C++17,
+Service for FastAPI and Render Sandboxes for isolated C++17,
 Python and Java execution. Render Sandboxes are public beta; verify the current
 workspace limits and billing before enabling public submissions.
 
@@ -11,11 +11,11 @@ Create a Render API key restricted to Sandbox operations and record the Render
 workspace ID. Import the image built from `render-sandbox/Dockerfile` into a
 Sandbox image group and record its image ID. The web service needs these values
 as secrets: `RENDER_API_KEY`, `RENDER_WORKSPACE_ID`, `RENDER_SANDBOX_IMAGE`,
-`DATABASE_URL`, `GEMINI_API_KEY` and/or `GROQ_API_KEY`. Set
+`GEMINI_API_KEY` and/or `GROQ_API_KEY`. Set
 `ENABLED_MODELS` to the provider IDs actually available to those keys.
 
-Create a Neon PostgreSQL database and use its pooled or direct SSL connection
-string as `DATABASE_URL`. Do not commit the URL.
+This first portfolio deployment is stateless and does not require Neon.
+History, submissions and analytics persistence are disabled.
 
 ## Deploy
 

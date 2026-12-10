@@ -88,6 +88,8 @@ class VerifyRequest(BaseModel):
 
 
 async def database_ready():
+    if not os.environ.get("DATABASE_URL"):
+        return
     async with AsyncSessionLocal() as session:
         version = (await session.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
         if version != "001_core":
@@ -104,6 +106,7 @@ def create_private_app(runner=None, validate_startup=True):
     else:
         isolated = RemoteExecutor()
     enabled = {item.strip() for item in os.environ.get("ENABLED_MODELS", "").split(",") if item.strip()}
+    stateless = not bool(os.environ.get("DATABASE_URL"))
     if validate_startup and not enabled:
         raise RuntimeError("Set ENABLED_MODELS to configured coding model IDs")
 
@@ -112,7 +115,8 @@ def create_private_app(runner=None, validate_startup=True):
         if validate_startup:
             if settings.CODING_WORKFLOW_ENGINE != "legacy":
                 raise RuntimeError("Private release requires legacy workflow")
-            await database_ready()
+            if not stateless:
+                await database_ready()
             await isolated.ready()
             from app.analysis.ml_difficulty.predictor import difficulty_predictor
             from app.analysis.ml_difficulty.semantic_embedder import semantic_embedder
@@ -132,10 +136,11 @@ def create_private_app(runner=None, validate_startup=True):
                    for model in enabled):
                 raise RuntimeError("Enabled model would be silently substituted by its provider adapter")
             # Interrupted requests are never automatically replayed or charged again.
-            async with AsyncSessionLocal() as session:
-                await session.execute(update(CodingSubmission).where(CodingSubmission.status == "running")
-                                      .values(status="interrupted"))
-                await session.commit()
+            if not stateless:
+                async with AsyncSessionLocal() as session:
+                    await session.execute(update(CodingSubmission).where(CodingSubmission.status == "running")
+                                          .values(status="interrupted"))
+                    await session.commit()
         previous = workflow.sandbox_executor
         from app.analysis.model_profiles import coding_profile_manager
         original_profiles = coding_profile_manager.get_all_profiles
@@ -183,7 +188,6 @@ def create_private_app(runner=None, validate_startup=True):
     @app.get("/api/ready")
     async def ready():
         try:
-            await database_ready()
             await isolated.ready()
             return {"status": "ready"}
         except Exception:
@@ -207,9 +211,10 @@ def create_private_app(runner=None, validate_startup=True):
         return asdict(result)
 
     app.add_api_route("/api/v1/coding/difficulty/predict", coding.predict_difficulty_endpoint, methods=["POST"])
-    app.add_api_route("/api/v1/coding/problems/import", coding.import_problem, methods=["POST"])
-    app.add_api_route("/api/v1/coding/submissions", coding.list_submissions, methods=["GET"])
-    app.add_api_route("/api/v1/coding/submissions/{submission_id}", coding.get_submission, methods=["GET"])
+    if not stateless:
+        app.add_api_route("/api/v1/coding/problems/import", coding.import_problem, methods=["POST"])
+        app.add_api_route("/api/v1/coding/submissions", coding.list_submissions, methods=["GET"])
+        app.add_api_route("/api/v1/coding/submissions/{submission_id}", coding.get_submission, methods=["GET"])
     return app
 
 
