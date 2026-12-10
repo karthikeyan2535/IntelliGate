@@ -489,7 +489,7 @@ starlette==0.41.3
     # via fastapi
 structlog==24.4.0
     # via intelligate (pyproject.toml)
-sympy==1.14.0
+sympy==1.13.1
     # via
     #   onnxruntime
     #   torch
