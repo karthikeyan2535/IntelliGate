@@ -5,6 +5,7 @@ Also handles manual problem creation with structured fallback and validation.
 from __future__ import annotations
 
 import re
+from urllib.parse import urlsplit, urlunsplit
 from typing import Dict, Any, List, Optional
 import httpx
 from bs4 import BeautifulSoup
@@ -44,28 +45,83 @@ class ProblemImporter:
 
     async def import_from_url(self, url: str) -> ImportedProblemData:
         url = url.strip()
-        if "codeforces.com" in url:
-            return await self._import_codeforces(url)
-        elif "leetcode.com" in url:
-            return await self._import_leetcode(url)
-        else:
+        try:
+            parsed = urlsplit(url)
+            host = (parsed.hostname or "").lower()
+            valid = (parsed.scheme == "https" and parsed.port in (None, 443)
+                     and not parsed.username and not parsed.password
+                     and host in {
+                         "codeforces.com", "www.codeforces.com", "m1.codeforces.com",
+                         "leetcode.com", "www.leetcode.com",
+                     })
+        except ValueError:
+            valid = False
+        if not valid:
             raise ValueError(
-                "Unsupported URL domain. IntelliGate currently supports Codeforces and LeetCode problem URLs."
+                "Use an HTTPS problem URL on codeforces.com or leetcode.com."
             )
+        # Discard user-supplied query/fragment data and reject redirects below.
+        canonical = urlunsplit(("https", host, parsed.path, "", ""))
+        if host in {"codeforces.com", "www.codeforces.com", "m1.codeforces.com"}:
+            if not re.fullmatch(
+                r"/(?:problemset/problem/\d+/[A-Za-z0-9]+"
+                r"|contest/\d+/problem/[A-Za-z0-9]+"
+                r"|gym/\d+/problem/[A-Za-z0-9]+"
+                r"|group/[A-Za-z0-9]+/contest/\d+/problem/[A-Za-z0-9]+)/?",
+                parsed.path,
+            ):
+                raise ValueError("Use a Codeforces problem URL.")
+            return await self._import_codeforces(canonical)
+        if not re.fullmatch(r"/problems/[a-zA-Z0-9-]+(?:/description)?/?", parsed.path):
+            raise ValueError("Use a LeetCode problem URL.")
+        return await self._import_leetcode(canonical)
 
     async def _import_codeforces(self, url: str) -> ImportedProblemData:
         """
         Parses Codeforces problem statements, input/output specifications, and public example tests.
         Handles both /problemset/problem/X/Y and /contest/X/problem/Y formats.
         """
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True, headers=self.HEADERS) as client:
+        parsed = urlsplit(url)
+        path = parsed.path
+        canonical_url = urlunsplit(("https", "codeforces.com", path, "", ""))
+        html = None
+        fetch_errors = []
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(8.0, connect=5.0),
+            follow_redirects=False,
+        ) as client:
             try:
-                resp = await client.get(url)
-                if resp.status_code != 200:
-                    raise ValueError(f"Codeforces returned status code {resp.status_code}")
-                html = resp.text
-            except Exception as e:
-                raise ValueError(f"Failed to fetch Codeforces problem: {str(e)}")
+                resp = await client.get(canonical_url, headers=self.HEADERS)
+                if resp.status_code == 200 and "problem-statement" in resp.text:
+                    html = resp.text
+                else:
+                    fetch_errors.append(f"Codeforces returned HTTP {resp.status_code}")
+            except httpx.RequestError as exc:
+                fetch_errors.append(f"Codeforces request failed: {exc}")
+
+            if html is None:
+                reader_url = f"https://r.jina.ai/{canonical_url}"
+                async with httpx.AsyncClient(
+                    timeout=httpx.Timeout(25.0, connect=8.0),
+                    follow_redirects=False,
+                ) as reader_client:
+                    try:
+                        resp = await reader_client.get(
+                            reader_url,
+                            headers={"X-Return-Format": "html"},
+                        )
+                        if resp.status_code == 200 and "problem-statement" in resp.text:
+                            html = resp.text
+                        else:
+                            fetch_errors.append(f"Statement reader returned HTTP {resp.status_code}")
+                    except httpx.RequestError as exc:
+                        fetch_errors.append(f"Statement reader request failed: {exc}")
+
+        if html is None:
+            raise ValueError(
+                "Could not fetch the complete Codeforces statement. "
+                + "; ".join(fetch_errors)
+            )
 
         soup = BeautifulSoup(html, "html.parser")
         problem_statement = soup.find("div", class_="problem-statement")
@@ -75,6 +131,7 @@ class ProblemImporter:
         # Title
         title_elem = problem_statement.find("div", class_="title")
         title = title_elem.get_text(strip=True) if title_elem else "Codeforces Problem"
+        title = re.sub(r"^[A-Za-z]\d*\.\s*", "", title, count=1)
 
         # Time Limit
         time_elem = problem_statement.find("div", class_="time-limit")
@@ -94,20 +151,23 @@ class ProblemImporter:
             if m:
                 mem_limit_mb = int(m.group(1))
 
-        # Statement Body
-        # The main statement is before input-specification
+        # Compose the complete statement because the UI and solver consume this field.
         body_divs = []
         for child in problem_statement.children:
-            if child.name == "div" and not child.get("class"):
+            if getattr(child, "name", None) == "div" and not child.get("class"):
                 body_divs.append(child.get_text(separator="\n", strip=True))
-        statement = "\n\n".join(body_divs) if body_divs else problem_statement.get_text(separator="\n", strip=True)
+        statement_parts = ["\n\n".join(body_divs)] if body_divs else []
 
         # Input & Output format
         input_spec = problem_statement.find("div", class_="input-specification")
         input_format = input_spec.get_text(separator="\n", strip=True) if input_spec else ""
+        if input_format:
+            statement_parts.append(f"Input\n{input_format}")
 
         output_spec = problem_statement.find("div", class_="output-specification")
         output_format = output_spec.get_text(separator="\n", strip=True) if output_spec else ""
+        if output_format:
+            statement_parts.append(f"Output\n{output_format}")
 
         # Samples
         sample_tests: List[Dict[str, str]] = []
@@ -120,9 +180,27 @@ class ProblemImporter:
                 pre_out = out.find("pre")
                 if pre_in and pre_out:
                     # Clean Codeforces pre tag lines
-                    in_text = "\n".join([line.strip() for line in pre_in.get_text().splitlines() if line.strip()]) + "\n"
-                    out_text = "\n".join([line.strip() for line in pre_out.get_text().splitlines() if line.strip()]) + "\n"
+                    in_text = pre_in.get_text(separator="\n").strip("\n") + "\n"
+                    out_text = pre_out.get_text(separator="\n").strip("\n") + "\n"
                     sample_tests.append({"input": in_text, "expected": out_text})
+        if sample_tests:
+            examples = ["Examples"]
+            for sample in sample_tests:
+                examples.extend([
+                    "Input",
+                    f"```\n{sample['input'].rstrip()}\n```",
+                    "Output",
+                    f"```\n{sample['expected'].rstrip()}\n```",
+                ])
+            statement_parts.append("\n\n".join(examples))
+
+        note = problem_statement.find("div", class_="note")
+        if note:
+            note_text = note.get_text(separator="\n", strip=True)
+            note_text = re.sub(r"^Note\s*", "", note_text)
+            statement_parts.append(f"Note\n{note_text}")
+
+        statement = "\n\n".join(part for part in statement_parts if part)
 
         # Official rating from problem tags if visible on page
         official_rating = None
@@ -179,7 +257,7 @@ class ProblemImporter:
             "variables": {"titleSlug": title_slug},
         }
 
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True, headers=self.HEADERS) as client:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=False, headers=self.HEADERS) as client:
             try:
                 resp = await client.post("https://leetcode.com/graphql", json=graphql_query)
                 if resp.status_code != 200:

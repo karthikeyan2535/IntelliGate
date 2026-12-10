@@ -9,7 +9,7 @@ Coding-Specific API Endpoints for IntelliGate:
 from __future__ import annotations
 
 import uuid
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, desc
@@ -33,12 +33,12 @@ router = APIRouter(prefix="/coding", tags=["Coding Router"])
 
 
 class ImportProblemRequest(BaseModel):
-    url: str = Field(..., description="Supported Codeforces or LeetCode problem URL")
+    url: str = Field(..., min_length=1, max_length=2048, description="Supported Codeforces or LeetCode problem URL")
 
 
 class ManualTestCase(BaseModel):
-    input: str
-    expected: str
+    input: str = Field(max_length=65536)
+    expected: str = Field(max_length=65536)
     is_sample: bool = True
 
 
@@ -54,19 +54,19 @@ class CreateProblemRequest(BaseModel):
 
 
 class SubmitProblemRequest(BaseModel):
-    problem_id: Optional[str] = None
-    title: str = "Custom Problem"
-    statement: str
-    test_cases: List[ManualTestCase]
-    language: str = "python"  # python, cpp, java
-    routing_mode: str = "intelligent"  # intelligent, lowest_cost, direct, baseline_*
-    target_model: Optional[str] = None
-    max_attempts: int = 3
-    cost_budget_usd: Optional[float] = 0.05
-    latency_budget_ms: Optional[int] = 30000
-    constraints: Optional[str] = ""
-    input_format: Optional[str] = ""
-    output_format: Optional[str] = ""
+    problem_id: Optional[uuid.UUID] = None
+    title: str = Field(default="Custom Problem", min_length=1, max_length=255)
+    statement: str = Field(min_length=1, max_length=100000)
+    test_cases: List[ManualTestCase] = Field(min_length=1, max_length=25)
+    language: Literal["python", "cpp", "java"] = "python"
+    routing_mode: Literal["intelligent", "lowest_cost", "direct", "baseline_strongest", "baseline_cheapest", "baseline_static"] = "intelligent"
+    target_model: Optional[str] = Field(default=None, max_length=128)
+    max_attempts: int = Field(default=3, ge=1, le=5)
+    cost_budget_usd: float = Field(default=0.05, gt=0, le=1, allow_inf_nan=False)
+    latency_budget_ms: int = Field(default=30000, ge=1, le=120000)
+    constraints: Optional[str] = Field(default="", max_length=10000)
+    input_format: Optional[str] = Field(default="", max_length=10000)
+    output_format: Optional[str] = Field(default="", max_length=10000)
 
 
 class BenchmarkRunRequest(BaseModel):
@@ -78,11 +78,11 @@ class BenchmarkRunRequest(BaseModel):
 
 
 class PredictDifficultyRequest(BaseModel):
-    title: str = "Problem"
-    statement: str
-    constraints: Optional[str] = ""
-    input_format: Optional[str] = ""
-    output_format: Optional[str] = ""
+    title: str = Field(default="Problem", max_length=255)
+    statement: str = Field(min_length=1, max_length=100000)
+    constraints: Optional[str] = Field(default="", max_length=10000)
+    input_format: Optional[str] = Field(default="", max_length=10000)
+    output_format: Optional[str] = Field(default="", max_length=10000)
     official_rating: Optional[int] = None
     time_limit_ms: Optional[int] = None
     memory_limit_mb: Optional[int] = None
@@ -338,7 +338,7 @@ async def submit_problem(req: SubmitProblemRequest) -> Dict[str, Any]:
 
 
 @router.get("/submissions", summary="List historical submissions")
-async def list_submissions(limit: int = 50) -> List[Dict[str, Any]]:
+async def list_submissions(limit: int = Query(default=50, ge=1, le=100)) -> List[Dict[str, Any]]:
     async with AsyncSessionLocal() as session:
         stmt = (
             select(CodingSubmission)

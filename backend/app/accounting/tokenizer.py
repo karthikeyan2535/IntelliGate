@@ -37,7 +37,7 @@ class TokenCounter:
             return None
 
     @classmethod
-    def count_text(cls, text: str, model: str = "gpt-4o") -> int:
+    def count_text(cls, text: str, model: str = "llama-3.3-70b-versatile") -> int:
         if not text:
             return 0
         enc = cls.get_encoder(model)
@@ -52,7 +52,7 @@ class TokenCounter:
         return max(1, int(len(words) * 1.3))
 
     @classmethod
-    def count_messages(cls, messages: list[dict[str, Any]], model: str = "gpt-4o") -> int:
+    def count_messages(cls, messages: list[dict[str, Any]], model: str = "llama-3.3-70b-versatile") -> int:
         """
         Count tokens in ChatML / OpenAI message format, including per-message framing overhead.
         """

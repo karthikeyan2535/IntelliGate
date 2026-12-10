@@ -66,13 +66,32 @@ class SemanticEmbedder:
 
         self._model_load_attempted = True
         try:
+            model_path = os.environ.get("EMBEDDING_MODEL_PATH", self.MODEL_NAME)
+            if os.environ.get("EMBEDDING_BACKEND", "torch").lower() == "onnx":
+                return self._get_onnx_model(model_path)
             from sentence_transformers import SentenceTransformer
             # Load with local_files_only if possible, or download once
-            self._model = SentenceTransformer(self.MODEL_NAME)
+            self._model = SentenceTransformer(model_path)
             return self._model
         except Exception as e:
             # If offline or downloading failed, we will fall back to deterministic projection
             return None
+
+    def _get_onnx_model(self, model_path: str):
+        """Load an exported MiniLM ONNX graph without importing PyTorch."""
+        import onnxruntime as ort
+        from transformers import AutoTokenizer
+
+        model_dir = os.environ.get("EMBEDDING_ONNX_DIR", model_path)
+        graph = os.path.join(model_dir, "model.onnx")
+        if not os.path.exists(graph):
+            raise FileNotFoundError(f"ONNX embedding graph not found: {graph}")
+        self._tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
+        self._onnx_session = ort.InferenceSession(
+            graph, providers=["CPUExecutionProvider"]
+        )
+        self._model = self._onnx_session
+        return self._model
 
     def _hash_text(self, text: str) -> str:
         """Returns SHA-256 hash of cleaned text."""
@@ -147,13 +166,16 @@ class SemanticEmbedder:
         # Split into chunks if long
         chunks = self._chunk_text(text)
         try:
-            chunk_embeddings = model.encode(
+            if os.environ.get("EMBEDDING_BACKEND", "torch").lower() == "onnx":
+                chunk_embeddings = self._onnx_encode(chunks)
+            else:
+                chunk_embeddings = model.encode(
                 chunks,
                 batch_size=min(len(chunks), 8),
                 show_progress_bar=False,
                 convert_to_numpy=True,
                 normalize_embeddings=True,
-            )
+                )
             if len(chunks) == 1:
                 pooled = chunk_embeddings[0]
             else:
@@ -168,6 +190,17 @@ class SemanticEmbedder:
         pooled = pooled.astype(np.float32)
         self._memory_cache[cache_key] = pooled
         return pooled.copy()
+
+    def _onnx_encode(self, texts: List[str]) -> np.ndarray:
+        encoded = self._tokenizer(
+            texts, padding=True, truncation=True, max_length=256, return_tensors="np"
+        )
+        inputs = {item.name: encoded[item.name] for item in self._onnx_session.get_inputs() if item.name in encoded}
+        outputs = self._onnx_session.run(None, inputs)[0]
+        mask = encoded["attention_mask"].astype(np.float32)[..., None]
+        pooled = (outputs * mask).sum(axis=1) / np.maximum(mask.sum(axis=1), 1e-6)
+        norms = np.linalg.norm(pooled, axis=1, keepdims=True)
+        return (pooled / np.maximum(norms, 1e-6)).astype(np.float32)
 
     def embed_problem(
         self,
@@ -215,13 +248,16 @@ class SemanticEmbedder:
             model = self._get_model()
             if model is not None:
                 try:
-                    computed = model.encode(
-                        uncached_texts,
-                        batch_size=batch_size,
-                        show_progress_bar=False,
-                        convert_to_numpy=True,
-                        normalize_embeddings=True,
-                    )
+                    if os.environ.get("EMBEDDING_BACKEND", "torch").lower() == "onnx":
+                        computed = self._onnx_encode(uncached_texts)
+                    else:
+                        computed = model.encode(
+                            uncached_texts,
+                            batch_size=batch_size,
+                            show_progress_bar=False,
+                            convert_to_numpy=True,
+                            normalize_embeddings=True,
+                        )
                     for idx, emb in zip(uncached_indices, computed):
                         emb = emb.astype(np.float32)
                         key = self._hash_text(texts[idx])

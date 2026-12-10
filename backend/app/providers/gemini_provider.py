@@ -133,6 +133,7 @@ class GeminiProvider(BaseProvider):
         return httpx.AsyncClient(
             base_url=self._base_url,
             timeout=httpx.Timeout(timeout or self._timeout),
+            headers={"x-goog-api-key": self._api_key},
         )
 
     # ------------------------------------------------------------------
@@ -198,14 +199,13 @@ class GeminiProvider(BaseProvider):
         payload = self._build_payload(request)
         model = self._model_url_part(request.model)
         url = f"/v1beta/models/{model}:generateContent"
-        params = {"key": self._api_key}
 
         log = logger.bind(provider=self.provider_type, model=request.model)
         log.debug("gemini.chat_completion.start")
 
         async with self._build_client() as client:
             try:
-                resp = await client.post(url, json=payload, params=params)
+                resp = await client.post(url, json=payload)
             except httpx.TimeoutException as exc:
                 raise self.normalize_error(exc)
             except httpx.RequestError as exc:
@@ -275,7 +275,7 @@ class GeminiProvider(BaseProvider):
         payload = self._build_payload(request)
         model = self._model_url_part(request.model)
         url = f"/v1beta/models/{model}:streamGenerateContent"
-        params = {"key": self._api_key, "alt": "sse"}
+        params = {"alt": "sse"}
 
         log = logger.bind(provider=self.provider_type, model=request.model)
         log.debug("gemini.stream_completion.start")
@@ -354,7 +354,7 @@ class GeminiProvider(BaseProvider):
         try:
             async with self._build_client(timeout=10.0) as client:
                 resp = await client.get(
-                    "/v1beta/models", params={"key": self._api_key}
+                    "/v1beta/models"
                 )
             latency_ms = (time.monotonic() - start) * 1000
             if resp.status_code == 200:

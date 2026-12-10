@@ -21,14 +21,19 @@ from app.core.config import settings
 
 # ── Engine ────────────────────────────────────────────────────────────────────
 
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    pool_size=settings.DATABASE_POOL_SIZE,
-    max_overflow=settings.DATABASE_MAX_OVERFLOW,
-    pool_timeout=settings.DATABASE_POOL_TIMEOUT,
-    echo=settings.DATABASE_ECHO,
-    future=True,
-)
+engine_kwargs: dict[str, Any] = {
+    "echo": settings.DATABASE_ECHO,
+    "future": True,
+}
+
+if settings.DATABASE_URL.startswith(("postgresql+", "postgres+",)):
+    engine_kwargs.update(
+        pool_size=settings.DATABASE_POOL_SIZE,
+        max_overflow=settings.DATABASE_MAX_OVERFLOW,
+        pool_timeout=settings.DATABASE_POOL_TIMEOUT,
+    )
+
+engine = create_async_engine(settings.DATABASE_URL, **engine_kwargs)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,

@@ -9,7 +9,7 @@ import uuid
 from typing import List
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -150,7 +150,7 @@ async def update_key(
 
 @router.delete(
     "/keys/{key_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_200_OK,
     summary="Revoke a virtual API key",
 )
 async def revoke_key(
@@ -167,5 +167,5 @@ async def revoke_key(
     key.status = KeyStatus.REVOKED
     await db.commit()
     logger.info("Revoked Virtual API Key", key_id=str(key_id))
-    return None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 

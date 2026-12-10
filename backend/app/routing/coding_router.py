@@ -97,7 +97,11 @@ class CodingRouter:
         reliability_threshold: float = 0.45,
     ) -> RoutingDecisionResult:
         excluded = set(excluded_models or [])
-        profiles = await coding_profile_manager.get_all_profiles()
+        profiles = [
+            profile
+            for profile in await coding_profile_manager.get_all_profiles()
+            if profile["provider_name"].lower() != "openai"
+        ]
 
         # Uncertainty range tuple
         unc_range = (lower_bound, upper_bound) if (lower_bound and upper_bound) else None
@@ -105,7 +109,9 @@ class CodingRouter:
         # Handle Direct Mode
         if routing_mode == "direct" and target_model:
             prof = next((p for p in profiles if p["model_id"] == target_model), None)
-            provider = prof["provider_name"] if prof else "openai"
+            if prof is None:
+                raise ValueError(f"Model '{target_model}' is unavailable or unsupported.")
+            provider = prof["provider_name"]
             return RoutingDecisionResult(
                 selected_model=target_model,
                 provider_name=provider,

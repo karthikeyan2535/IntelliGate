@@ -31,7 +31,7 @@ class ClassifyRequest(BaseModel):
 
 
 class EvaluationRunRequest(BaseModel):
-    model_id: Optional[str] = "gpt-4o-mini"
+    model_id: Optional[str] = "gemini-1.5-flash"
     provider: Optional[str] = None
     max_items: Optional[int] = 12
 
@@ -100,7 +100,7 @@ async def run_benchmark_evaluation(
     Executes benchmark evaluation on the specified model, evaluates deterministic criteria,
     updates the active routing performance profile in real time, and persists the run to the database.
     """
-    model_id = request.model_id or "gpt-4o-mini"
+    model_id = request.model_id or "gemini-1.5-flash"
     try:
         result: EvaluationRunResult = await BenchmarkEvaluator.evaluate_model(
             model_id=model_id,

@@ -9,7 +9,7 @@ import uuid
 from typing import List
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -144,7 +144,7 @@ async def update_model(
 
 @router.delete(
     "/models/{model_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_200_OK,
     summary="Delete a registered model",
 )
 async def delete_model(
@@ -160,5 +160,5 @@ async def delete_model(
 
     await db.delete(model)
     await db.commit()
-    return None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 

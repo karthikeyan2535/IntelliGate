@@ -46,6 +46,21 @@ class VerificationEngine:
         output_format: Optional[str] = "",
         is_leetcode_style: bool = False,
     ) -> Dict[str, Any]:
+        # Keep the legacy path importable without the optional graph dependency.
+        from app.core.config import settings
+
+        if settings.CODING_WORKFLOW_ENGINE == "langgraph":
+            from app.verification.graph import execute_problem
+
+            return await execute_problem(
+                problem_id=problem_id, title=title, statement=statement,
+                test_cases=test_cases, language=language, routing_mode=routing_mode,
+                target_model=target_model, max_attempts=max_attempts,
+                cost_budget_usd=cost_budget_usd, latency_budget_ms=latency_budget_ms,
+                constraints=constraints, input_format=input_format,
+                output_format=output_format, is_leetcode_style=is_leetcode_style,
+            )
+
         trace_stages = []
         start_time = datetime.datetime.now(datetime.timezone.utc)
 

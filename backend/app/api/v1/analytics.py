@@ -164,14 +164,11 @@ async def get_usage_breakdown(
 
     PLACEHOLDER = {
         "providers": [
-            {"name": "OpenAI", "requests": 842, "cost_usd": 1.642, "percentage": 48.5},
-            {"name": "Groq", "requests": 490, "cost_usd": 0.284, "percentage": 28.2},
-            {"name": "Google Gemini", "requests": 404, "cost_usd": 0.320, "percentage": 23.3},
+            {"name": "Groq", "requests": 490, "cost_usd": 0.284, "percentage": 54.8},
+            {"name": "Google Gemini", "requests": 404, "cost_usd": 0.320, "percentage": 45.2},
         ],
         "models": [
-            {"model": "gpt-4o", "provider": "openai", "requests": 520, "cost_usd": 1.300},
             {"model": "llama-3.3-70b-versatile", "provider": "groq", "requests": 340, "cost_usd": 0.200},
-            {"model": "gpt-4o-mini", "provider": "openai", "requests": 322, "cost_usd": 0.342},
             {"model": "gemini-1.5-flash", "provider": "gemini", "requests": 280, "cost_usd": 0.084},
             {"model": "llama-3.1-8b-instant", "provider": "groq", "requests": 150, "cost_usd": 0.012},
             {"model": "gemini-1.5-pro", "provider": "gemini", "requests": 124, "cost_usd": 0.236},

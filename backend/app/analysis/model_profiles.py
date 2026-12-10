@@ -105,53 +105,37 @@ DEFAULT_EMPIRICAL_CODING_PROFILES: Dict[str, Dict[str, Any]] = {
         "output_cost_per_1k": 0.00500,
         "sample_count": 70,
     },
-    "gpt-4o": {
-        "model_id": "gpt-4o",
-        "provider_name": "openai",
-        "display_name": "GPT-4o (Frontier)",
-        "overall_pass_rate": 0.92,
-        "first_attempt_pass_rate": 0.86,
-        "compilation_failure_rate": 0.02,
-        "runtime_failure_rate": 0.06,
-        "arrays_strings_pass_rate": 0.96,
-        "dynamic_programming_pass_rate": 0.91,
-        "graphs_pass_rate": 0.92,
-        "trees_data_structures_pass_rate": 0.93,
-        "greedy_binary_search_pass_rate": 0.92,
-        "debugging_repair_pass_rate": 0.91,
-        "easy_pass_rate": 0.99,
-        "medium_pass_rate": 0.93,
-        "hard_pass_rate": 0.82,
-        "avg_latency_ms": 650.0,
-        "avg_cost_per_attempt": 0.00350,
-        "input_cost_per_1k": 0.00250,
-        "output_cost_per_1k": 0.01000,
-        "sample_count": 70,
-    },
-    "gpt-4o-mini": {
-        "model_id": "gpt-4o-mini",
-        "provider_name": "openai",
-        "display_name": "GPT-4o Mini",
-        "overall_pass_rate": 0.80,
-        "first_attempt_pass_rate": 0.71,
-        "compilation_failure_rate": 0.07,
-        "runtime_failure_rate": 0.13,
-        "arrays_strings_pass_rate": 0.85,
-        "dynamic_programming_pass_rate": 0.74,
-        "graphs_pass_rate": 0.79,
-        "trees_data_structures_pass_rate": 0.82,
-        "greedy_binary_search_pass_rate": 0.81,
-        "debugging_repair_pass_rate": 0.78,
-        "easy_pass_rate": 0.91,
-        "medium_pass_rate": 0.79,
-        "hard_pass_rate": 0.62,
-        "avg_latency_ms": 420.0,
-        "avg_cost_per_attempt": 0.00032,
-        "input_cost_per_1k": 0.00015,
-        "output_cost_per_1k": 0.00060,
-        "sample_count": 70,
-    },
 }
+
+# Current provider IDs returned by the configured API keys.  Their measured
+# defaults inherit the closest existing tier until private benchmark data is
+# collected for the new IDs.
+DEFAULT_EMPIRICAL_CODING_PROFILES.update({
+    "openai/gpt-oss-20b": {
+        **DEFAULT_EMPIRICAL_CODING_PROFILES["llama-3.1-8b-instant"],
+        "model_id": "openai/gpt-oss-20b",
+        "provider_name": "groq",
+        "display_name": "GPT-OSS 20B (Groq)",
+    },
+    "openai/gpt-oss-120b": {
+        **DEFAULT_EMPIRICAL_CODING_PROFILES["llama-3.3-70b-versatile"],
+        "model_id": "openai/gpt-oss-120b",
+        "provider_name": "groq",
+        "display_name": "GPT-OSS 120B (Groq)",
+    },
+    "gemini-2.5-flash": {
+        **DEFAULT_EMPIRICAL_CODING_PROFILES["gemini-1.5-flash"],
+        "model_id": "gemini-2.5-flash",
+        "provider_name": "gemini",
+        "display_name": "Gemini 2.5 Flash",
+    },
+    "gemini-2.5-pro": {
+        **DEFAULT_EMPIRICAL_CODING_PROFILES["gemini-1.5-pro"],
+        "model_id": "gemini-2.5-pro",
+        "provider_name": "gemini",
+        "display_name": "Gemini 2.5 Pro",
+    },
+})
 
 
 class CodingProfileManager:
@@ -172,12 +156,19 @@ class CodingProfileManager:
                     res = await session.execute(stmt)
                     db_profiles = res.scalars().all()
 
-                return [self._to_dict(p) for p in db_profiles]
+                supported_profiles = [
+                    self._to_dict(p)
+                    for p in db_profiles
+                    if p.provider_name.lower() != "openai"
+                ]
+                return supported_profiles or list(DEFAULT_EMPIRICAL_CODING_PROFILES.values())
         except Exception:
             # Fallback to in-memory profiles when DB connection is unavailable
             return list(DEFAULT_EMPIRICAL_CODING_PROFILES.values())
 
     async def get_profile(self, model_id: str) -> Optional[Dict[str, Any]]:
+        if model_id.lower().startswith(("gpt-", "o1", "o3")):
+            return None
         try:
             async with AsyncSessionLocal() as session:
                 stmt = select(CodingModelProfile).where(CodingModelProfile.model_id == model_id)

@@ -26,6 +26,8 @@ class ProviderRegistry:
         self._initialized = False
 
     def register(self, provider_id: str, provider: BaseProvider) -> None:
+        if provider_id.lower() == "openai":
+            raise ValueError("The OpenAI provider is disabled.")
         with self._lock:
             self._providers[provider_id.lower()] = provider
         logger.info(
@@ -83,13 +85,6 @@ class ProviderRegistry:
                     load_dotenv(p)
         except Exception:
             pass
-
-        # OpenAI
-        openai_key = os.getenv("OPENAI_API_KEY")
-        if openai_key and len(openai_key.strip()) > 5:
-            from app.providers.openai_provider import OpenAIProvider
-            self._providers["openai"] = OpenAIProvider(api_key=openai_key.strip())
-            logger.info("Initialized OpenAI provider from environment")
 
         # Gemini
         gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")

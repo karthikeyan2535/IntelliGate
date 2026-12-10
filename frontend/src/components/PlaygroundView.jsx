@@ -55,9 +55,11 @@ export default function PlaygroundView() {
 
   // Router configuration
   const [routingMode, setRoutingMode] = useState('intelligent');
-  const [targetModel, setTargetModel] = useState('gpt-4o');
+  const [targetModel, setTargetModel] = useState('llama-3.3-70b-versatile');
   const [maxAttempts, setMaxAttempts] = useState(3);
-  const [costBudget, setCostBudget] = useState(0.05);
+  const [costBudget, setCostBudget] = useState('0.05');
+  const budgetAmount = Number(costBudget);
+  const isBudgetValid = Number.isFinite(budgetAmount) && budgetAmount >= 0.01 && budgetAmount <= 1;
 
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
@@ -68,11 +70,13 @@ export default function PlaygroundView() {
   // ML Difficulty Prediction state
   const [mlPrediction, setMlPrediction] = useState(null);
   const [predictingDifficulty, setPredictingDifficulty] = useState(false);
+  const [predictionError, setPredictionError] = useState(null);
 
   // Live estimate difficulty using Sentence-BERT + LightGBM
   async function handlePredictDifficulty() {
     if (!statement.trim() || predictingDifficulty) return;
     setPredictingDifficulty(true);
+    setPredictionError(null);
     try {
       const pred = await predictDifficulty({
         title: title || 'Custom Problem',
@@ -81,7 +85,7 @@ export default function PlaygroundView() {
       });
       setMlPrediction(pred);
     } catch (err) {
-      console.error('Difficulty estimation failed', err);
+      setPredictionError(err.message || 'Could not estimate difficulty. Please try again.');
     } finally {
       setPredictingDifficulty(false);
     }
@@ -113,7 +117,7 @@ export default function PlaygroundView() {
 
   // Handle pipeline execution
   async function handleExecute() {
-    if (!statement.trim() || testCases.length === 0 || running) return;
+    if (!statement.trim() || testCases.length === 0 || running || !isBudgetValid) return;
     setRunning(true);
     setError(null);
     setResult(null);
@@ -127,7 +131,7 @@ export default function PlaygroundView() {
         routing_mode: routingMode,
         target_model: routingMode === 'direct' ? targetModel : null,
         max_attempts: maxAttempts,
-        cost_budget_usd: costBudget,
+        cost_budget_usd: budgetAmount,
         test_cases: testCases.map((tc) => ({
           input: tc.input.endsWith('\n') ? tc.input : tc.input + '\n',
           expected: tc.expected.endsWith('\n') ? tc.expected : tc.expected + '\n',
@@ -173,6 +177,7 @@ export default function PlaygroundView() {
 
   return (
     <div className="space-y-6 font-sans">
+      {predictionError && <p role="alert" className="p-3 bg-red-50 text-red-800 border border-red-200 rounded-lg text-sm">{predictionError}</p>}
       {/* Top Problem Ingestion & Presets Bar */}
       <div className="bg-white border border-app-border rounded-lg p-4 space-y-3 shadow-xs">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
@@ -388,9 +393,9 @@ export default function PlaygroundView() {
                   onChange={(e) => setLanguage(e.target.value)}
                   className="bg-white border border-app-border rounded-md px-2.5 py-1 text-xs text-ink-primary font-medium focus:outline-none focus:border-metric-blue cursor-pointer"
                 >
-                  <option value="python">Python 3.13</option>
+                  <option value="python">Python 3</option>
                   <option value="cpp">C++17 (g++)</option>
-                  <option value="java">Java 25 (OpenJDK)</option>
+                  <option value="java">Java</option>
                 </select>
               </div>
 
@@ -440,8 +445,6 @@ export default function PlaygroundView() {
                     <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
                     <option value="gemini-1.5-flash">gemini-1.5-flash</option>
                     <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
-                    <option value="gpt-4o">gpt-4o</option>
-                    <option value="gpt-4o-mini">gpt-4o-mini</option>
                   </select>
                 </div>
               )}
@@ -464,15 +467,37 @@ export default function PlaygroundView() {
                   </select>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <span>Budget Cap:</span>
-                  <span className="font-mono text-ink-primary font-medium">${costBudget}</span>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="cost-budget" className="whitespace-nowrap">Budget per request:</label>
+                    <span aria-hidden="true">$</span>
+                    <input
+                      id="cost-budget"
+                      type="number"
+                      min="0.01"
+                      max="1"
+                      step="0.01"
+                      value={costBudget}
+                      onChange={(e) => setCostBudget(e.target.value)}
+                      aria-describedby="cost-budget-help"
+                      aria-invalid={!isBudgetValid}
+                      className="w-20 bg-white border border-app-border rounded px-2 py-0.5 text-xs text-ink-primary font-mono"
+                    />
+                  </div>
+                  <p id="cost-budget-help" className="text-[10px] text-ink-muted">
+                    Shared across attempts; retries use the remaining tracked budget. Max $1.00.
+                  </p>
+                  {!isBudgetValid && (
+                    <p role="alert" className="text-[10px] text-red-700">
+                      Enter an amount from $0.01 to $1.00.
+                    </p>
+                  )}
                 </div>
               </div>
 
               <button
                 onClick={handleExecute}
-                disabled={running || !statement.trim()}
+                disabled={running || !statement.trim() || !isBudgetValid}
                 className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-xs rounded-md inline-flex items-center gap-2 transition-colors cursor-pointer shadow-xs"
               >
                 {running ? (

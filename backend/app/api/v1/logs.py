@@ -44,7 +44,10 @@ async def list_request_logs(
                     "id": str(l.id),
                     "request_id": l.request_id,
                     "model_name": l.model_used or l.model_requested or "auto",
-                    "provider_name": (l.request_metadata or {}).get("provider", "groq" if "llama" in (l.model_used or "") else "openai"),
+                    "provider_name": (l.request_metadata or {}).get(
+                        "provider",
+                        "groq" if any(name in (l.model_used or "") for name in ("llama", "mixtral")) else "gemini",
+                    ),
                     "status": l.status.value if hasattr(l.status, "value") else str(l.status),
                     "duration_ms": l.latency_ms or 0,
                     "cache_hit": l.cached,
@@ -64,8 +67,8 @@ async def list_request_logs(
         {
             "id": "log_019348a",
             "request_id": "req_8b31f7c2a490",
-            "model_name": "gpt-4o",
-            "provider_name": "openai",
+            "model_name": "llama-3.3-70b-versatile",
+            "provider_name": "groq",
             "status": "success",
             "duration_ms": 284,
             "cache_hit": False,
@@ -77,8 +80,8 @@ async def list_request_logs(
         {
             "id": "log_019348b",
             "request_id": "req_5f91e2a0cd73",
-            "model_name": "fast-model (gpt-4o-mini)",
-            "provider_name": "openai",
+            "model_name": "fast-model (llama-3.1-8b-instant)",
+            "provider_name": "groq",
             "status": "success",
             "duration_ms": 42,
             "cache_hit": True,
@@ -130,8 +133,8 @@ async def inspect_request(
     return {
         "request_id": request_id,
         "status": "success",
-        "model": "gpt-4o",
-        "resolved_provider": "openai",
+        "model": "gemini-1.5-flash",
+        "resolved_provider": "gemini",
         "total_duration_ms": 284.5,
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "stages": [
@@ -141,7 +144,7 @@ async def inspect_request(
             {"stage": "4. Atomic Budget Reservation", "duration_ms": 3.4, "status": "passed", "details": "Reserved $0.025 max potential cost"},
             {"stage": "5. PII Detection & Redaction", "duration_ms": 4.8, "status": "passed", "details": "1 email detected and safely replaced with [REDACTED_EMAIL_ADDRESS]"},
             {"stage": "6. Exact Cache Lookup", "duration_ms": 1.9, "status": "miss", "details": "Fingerprint cache:7a81c2:8f... MISS"},
-            {"stage": "7. Routing Engine & Aliases", "duration_ms": 0.8, "status": "passed", "details": "Strategy: Priority, Candidate 1: openai/gpt-4o"},
+            {"stage": "7. Routing Engine & Aliases", "duration_ms": 0.8, "status": "passed", "details": "Strategy: Priority, Candidate 1: gemini/gemini-1.5-flash"},
             {"stage": "8. Provider Execution & Retries", "duration_ms": 268.1, "status": "passed", "details": "Upstream 200 OK via HTTPX Async Client"},
             {"stage": "9. Cost Accounting & Settlement", "duration_ms": 1.1, "status": "passed", "details": "Actual usage: 382 prompt + 142 completion tokens = $0.002375"},
             {"stage": "10. Cache Population", "duration_ms": 0.8, "status": "stored", "details": "Response cached with TTL 3600s"},

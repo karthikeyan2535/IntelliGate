@@ -38,8 +38,6 @@ class CodeGenerator:
         "llama-3.1-8b-instant": {"input": 0.00005, "output": 0.00008},
         "gemini-1.5-flash": {"input": 0.000075, "output": 0.00030},
         "gemini-1.5-pro": {"input": 0.00125, "output": 0.00500},
-        "gpt-4o": {"input": 0.00250, "output": 0.01000},
-        "gpt-4o-mini": {"input": 0.00015, "output": 0.00060},
     }
 
     async def generate(

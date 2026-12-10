@@ -48,7 +48,7 @@ class BenchmarkEvaluator:
         Runs the benchmark dataset through the specified model and computes empirical scores.
         """
         profile = ProfileManager.get(model_id)
-        prov_name = provider_name or (profile.provider if profile else "openai")
+        prov_name = provider_name or (profile.provider if profile else "gemini")
 
         # Resolve provider adapter
         provider: Optional[BaseProvider] = provider_registry.get_or_none(prov_name)

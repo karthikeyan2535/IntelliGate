@@ -353,7 +353,7 @@ class GatewayPipeline:
                 executed_response.content = (
                     f"[IntelliGate Demo Output - {chosen_candidate.model_name}]\n"
                     f"Successfully evaluated and routed request via {ctx.routing_decision.mode if ctx.routing_decision else 'intelligent'} routing. "
-                    f"To connect live LLMs, configure your OPENAI_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY in .env."
+                    f"To connect live LLMs, configure your GEMINI_API_KEY or GROQ_API_KEY in .env."
                 )
             else:
                 raise HTTPException(

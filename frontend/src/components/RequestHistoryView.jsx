@@ -11,6 +11,7 @@ export default function RequestHistoryView({ onNavigate }) {
   const [selectedSub, setSelectedSub] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     loadSubmissions();
@@ -18,11 +19,12 @@ export default function RequestHistoryView({ onNavigate }) {
 
   async function loadSubmissions() {
     setLoading(true);
+    setError(null);
     try {
       const data = await fetchCodingSubmissions(50);
       setSubmissions(data || []);
     } catch (err) {
-      console.error('Failed to load submissions', err);
+      setError(err.message || 'Could not load execution history. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -30,11 +32,12 @@ export default function RequestHistoryView({ onNavigate }) {
 
   async function handleInspect(id) {
     setLoadingDetails(true);
+    setError(null);
     try {
       const details = await fetchCodingSubmissionDetails(id);
       setSelectedSub(details);
     } catch (err) {
-      console.error('Failed to load submission details', err);
+      setError(err.message || 'Could not load this result. Please try again.');
     } finally {
       setLoadingDetails(false);
     }
@@ -48,15 +51,16 @@ export default function RequestHistoryView({ onNavigate }) {
 
   return (
     <div className="space-y-4 font-sans text-xs">
+      {error && <p role="alert" className="p-3 bg-red-50 text-red-800 border border-red-200 rounded-lg text-sm">{error}</p>}
       {/* Header */}
       <div className="bg-white border border-app-border rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div>
           <h2 className="text-sm font-semibold text-ink-primary flex items-center gap-2">
             <FileText className="w-4 h-4 text-metric-blue" />
-            Execution History & Verification Audit Logs
+            Execution history
           </h2>
           <p className="text-xs text-ink-secondary mt-0.5">
-            Immutable log of all programming problem executions, compiler diagnostics, and escalation decisions
+            Saved solutions, test results, and retry details
           </p>
         </div>
 

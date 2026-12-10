@@ -29,7 +29,8 @@ async def test_models_endpoint_authorized():
         assert data["object"] == "list"
         assert len(data["data"]) > 0
         model_ids = [m["id"] for m in data["data"]]
-        assert "gpt-4o" in model_ids
+        assert "gpt-4o" not in model_ids
+        assert "llama-3.3-70b-versatile" in model_ids
         assert "fast-model" in model_ids
 
 
@@ -40,10 +41,26 @@ async def test_chat_completions_validation_error():
         # Empty messages array must be rejected with 422 or 400
         res = await client.post(
             "/v1/chat/completions",
-            json={"model": "gpt-4o", "messages": []},
+            json={"model": "llama-3.3-70b-versatile", "messages": []},
             headers={"Authorization": "Bearer ig-test-key-1234567890abcdef"},
         )
         assert res.status_code in {400, 422}
+
+
+@pytest.mark.asyncio
+async def test_chat_completions_rejects_openai_models():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "gpt-4o-mini",
+                "messages": [{"role": "user", "content": "Hello"}],
+            },
+            headers={"Authorization": "Bearer ig-test-key-1234567890abcdef"},
+        )
+        assert res.status_code == 400
+        assert "OpenAI models are disabled" in res.json()["error"]["message"]
 
 
 @pytest.mark.asyncio
@@ -51,7 +68,7 @@ async def test_chat_completions_non_streaming():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         payload = {
-            "model": "gpt-4o",
+            "model": "llama-3.3-70b-versatile",
             "messages": [
                 {"role": "user", "content": "Explain quantum computing in one sentence."}
             ],

@@ -109,7 +109,7 @@ On the **30-problem held-out test split** across all algorithmic domains, Intell
 - **Machine Learning**: `lightgbm 4.7.0`, `sentence-transformers 6.3.0` (`all-MiniLM-L6-v2`), `torch 2.15.0`, `scikit-learn 1.9.1`, `pandas 3.1.1`, `numpy 2.5.5`.
 - **Backend**: FastAPI, Pydantic 2.0, SQLAlchemy 2.0 (async), SQLite (aiosqlite) / PostgreSQL, Pytest.
 - **Frontend**: React 18, Vite, Tailwind CSS, Recharts, Lucide Icons (Pure JavaScript, no TypeScript).
-- **Providers**: OpenAI (`gpt-4o`, `gpt-4o-mini`), Google Gemini (`gemini-1.5-flash`, `gemini-1.5-pro`), Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
+- **Providers**: Google Gemini (`gemini-1.5-flash`, `gemini-1.5-pro`), Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`). Configure your own provider API keys; availability and pricing depend on each provider's plan.
 
 ---
 

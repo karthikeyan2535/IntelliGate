@@ -43,38 +43,6 @@ class ModelPerformanceProfile:
 
 def get_default_profiles() -> dict[str, ModelPerformanceProfile]:
     return {
-        "gpt-4o": ModelPerformanceProfile(
-            model_id="gpt-4o",
-            provider="openai",
-            display_name="OpenAI GPT-4o",
-            context_window=128000,
-            input_cost_per_1k=Decimal("0.0025"),
-            output_cost_per_1k=Decimal("0.0100"),
-            coding_quality=0.96,
-            reasoning_quality=0.95,
-            writing_quality=0.94,
-            general_qa_quality=0.97,
-            avg_latency_ms=380.0,
-            reliability=0.995,
-            supported_categories=["coding", "reasoning", "writing", "general_qa"],
-            description="Flagship multimodal frontier model with highest reasoning and code synthesis scores.",
-        ),
-        "gpt-4o-mini": ModelPerformanceProfile(
-            model_id="gpt-4o-mini",
-            provider="openai",
-            display_name="OpenAI GPT-4o Mini",
-            context_window=128000,
-            input_cost_per_1k=Decimal("0.00015"),
-            output_cost_per_1k=Decimal("0.00060"),
-            coding_quality=0.84,
-            reasoning_quality=0.82,
-            writing_quality=0.88,
-            general_qa_quality=0.91,
-            avg_latency_ms=190.0,
-            reliability=0.998,
-            supported_categories=["coding", "reasoning", "writing", "general_qa"],
-            description="High-speed, cost-efficient model ideal for simple-to-moderate tasks.",
-        ),
         "gemini-1.5-pro": ModelPerformanceProfile(
             model_id="gemini-1.5-pro",
             provider="gemini",

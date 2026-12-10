@@ -231,7 +231,7 @@ In addition to the primary `intelligent` routing strategy, the router supports 5
 | :--- | :--- | :--- |
 | **`intelligent`** | Full multi-objective Pareto optimization with ML difficulty prediction and continuous skill curves. | **Production default**. Optimal cost-to-correctness ratio. |
 | **`lowest_cost`** | Filters out models exceeding budget and selects $\min_{m} \text{Cost}(m)$. | Extreme cost-constrained batch workloads. |
-| **`direct`** | Pins execution directly to a requested model (e.g. `gpt-4o`). | Debugging, user override, and developer testing. |
+| **`direct`** | Pins execution directly to an available configured model (e.g. `llama-3.3-70b-versatile`). | Debugging, user override, and developer testing. |
 | **`baseline_strongest`** | Always selects the candidate with the highest overall historical pass rate (e.g., GPT-4o). | Benchmark baseline for upper-bound accuracy. |
 | **`baseline_cheapest`** | Always selects the lowest cost candidate across all tiers (e.g., Llama 3.1 8B). | Benchmark baseline for lower-bound cost. |
 | **`baseline_static`** | Static lookup table mapping algorithmic categories to fixed models (e.g., DP $\to$ Gemini Flash, Arrays $\to$ Llama 8B). | Benchmark baseline evaluating classical heuristic routers. |
@@ -247,8 +247,8 @@ Stores complete evaluation telemetry for a single candidate model during a routi
 ```python
 @dataclass
 class CandidateEvaluation:
-    model_id: str                      # Unique model identifier (e.g. "gpt-4o-mini")
-    provider_name: str                 # Provider ("openai", "google", "groq")
+    model_id: str                      # Unique model identifier (e.g. "llama-3.3-70b-versatile")
+    provider_name: str                 # Provider ("gemini", "groq")
     display_name: str                  # Human-readable title
     category_quality: float            # Historical pass rate on category
     difficulty_quality: float          # P(solve | R_eff, m)

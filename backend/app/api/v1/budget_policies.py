@@ -8,7 +8,7 @@ import uuid
 from typing import List
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -113,7 +113,7 @@ async def update_budget_policy(
 
 @router.delete(
     "/budgets/{policy_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_200_OK,
     summary="Delete a budget policy",
 )
 async def delete_budget_policy(
@@ -129,5 +129,5 @@ async def delete_budget_policy(
 
     await db.delete(policy)
     await db.commit()
-    return None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 

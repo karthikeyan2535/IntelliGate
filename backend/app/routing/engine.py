@@ -90,7 +90,7 @@ class RoutingEngine:
             and not is_auto_routing
             and routing_mode not in {"intelligent", "lowest_cost"}
         ):
-            return self._handle_direct_routing(requested_model or "gpt-4o")
+            return self._handle_direct_routing(requested_model or "llama-3.3-70b-versatile")
 
         # 2. Task Classification & Complexity Estimation (with manual override support)
         classification = TaskClassifier.classify(
@@ -100,7 +100,10 @@ class RoutingEngine:
         )
 
         # 3. Filter Eligible Models & Track Rejections
-        all_profiles = ProfileManager.get_all()
+        all_profiles = [
+            profile for profile in ProfileManager.get_all()
+            if profile.provider != "openai"
+        ]
         eligible: list[ModelPerformanceProfile] = []
         rejected: list[dict[str, str]] = []
 
@@ -172,16 +175,13 @@ class RoutingEngine:
             prov = "groq"
             mod = model_name
         else:
-            prov = "openai"
-            mod = model_name
+            raise ValueError(f"Model '{model_name}' is unavailable or unsupported.")
 
         fallbacks = []
         if prov == "gemini":
-            fallbacks = [("groq", "llama-3.3-70b-versatile"), ("openai", "gpt-4o-mini")]
-        elif prov == "openai":
-            fallbacks = [("gemini", "gemini-1.5-flash"), ("groq", "llama-3.3-70b-versatile")]
+            fallbacks = [("groq", "llama-3.3-70b-versatile")]
         else:
-            fallbacks = [("gemini", "gemini-1.5-flash"), ("openai", "gpt-4o-mini")]
+            fallbacks = [("gemini", "gemini-1.5-flash")]
 
         return RoutingDecision(
             mode="direct",

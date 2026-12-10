@@ -6,7 +6,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -139,7 +139,7 @@ async def update_org(
     return org
 
 
-@router.delete("/{org_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{org_id}", status_code=status.HTTP_200_OK)
 async def delete_org(
     org_id: uuid.UUID,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -148,6 +148,8 @@ async def delete_org(
     org = await _get_org_or_404(org_id, db)
     await _require_org_role(org_id, current_user, db, OrgRole.OWNER)
     await db.delete(org)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{org_id}/members", response_model=OrgMemberResponse, status_code=201)
@@ -186,7 +188,7 @@ async def invite_member(
     return member
 
 
-@router.delete("/{org_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{org_id}/members/{user_id}", status_code=status.HTTP_200_OK)
 async def remove_member(
     org_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -206,3 +208,5 @@ async def remove_member(
     if member is None:
         raise HTTPException(status_code=404, detail="Member not found")
     await db.delete(member)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

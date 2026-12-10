@@ -22,7 +22,7 @@ app.dependency_overrides[get_db] = override_get_db
 
 # Register mock provider for ultra-low provider latency to isolate gateway overhead
 mock_p = MockLLMProvider()
-provider_registry.register("openai", mock_p)
+provider_registry.register("groq", mock_p)
 provider_registry.register("anthropic", mock_p)
 provider_registry.register("gemini", mock_p)
 provider_registry.register("groq", mock_p)
@@ -47,7 +47,7 @@ async def run_benchmarks():
 
         # ── Test 2: Cold Request (Full 21-stage pipeline) ───────────────────
         payload_cold = {
-            "model": "gpt-4o",
+            "model": "llama-3.3-70b-versatile",
             "messages": [{"role": "user", "content": "Benchmark Cold Request with PII john@doe.com"}],
             "temperature": 0.0,
         }

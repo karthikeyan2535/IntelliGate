@@ -49,7 +49,7 @@ organizations (1) ───< organization_members >─── (1) users
 - `key_hash` (VARCHAR 64, UNIQUE, NOT NULL - HMAC-SHA256)
 - `status` (VARCHAR 20 - `ACTIVE`, `REVOKED`, `EXPIRED`)
 - `expires_at` (TIMESTAMPTZ, NULLABLE)
-- `allowed_models` (JSONB - e.g. `["gpt-4o", "fast-model"]`)
+- `allowed_models` (JSONB - e.g. `["llama-3.3-70b-versatile", "fast-model"]`)
 - `rate_limit_rpm` (INTEGER, NULLABLE)
 - `rate_limit_tpm` (INTEGER, NULLABLE)
 - `created_at`, `updated_at` (TIMESTAMPTZ)
@@ -57,8 +57,8 @@ organizations (1) ───< organization_members >─── (1) users
 ### `providers`
 - `id` (UUID, PK)
 - `organization_id` (UUID, FK -> `organizations.id`)
-- `name` (VARCHAR 100 - e.g. `openai`, `anthropic`, `gemini`)
-- `provider_type` (VARCHAR 50 - `openai`, `anthropic`, `gemini`, `openai_compatible`)
+- `name` (VARCHAR 100 - e.g. `groq`, `anthropic`, `gemini`)
+- `provider_type` (VARCHAR 50 - `groq`, `anthropic`, `gemini`)
 - `display_name` (VARCHAR 255)
 - `encrypted_api_key` (TEXT - Fernet symmetrically encrypted)
 - `api_base_url` (VARCHAR 512, NULLABLE)
@@ -71,7 +71,7 @@ organizations (1) ───< organization_members >─── (1) users
 ### `llm_models`
 - `id` (UUID, PK)
 - `provider_id` (UUID, FK -> `providers.id`)
-- `name` (VARCHAR 255 - e.g. `gpt-4o`, `claude-3-5-sonnet`)
+- `name` (VARCHAR 255 - e.g. `llama-3.3-70b-versatile`, `claude-3-5-sonnet`)
 - `display_name` (VARCHAR 255)
 - `aliases` (JSONB - e.g. `["balanced-model"]`)
 - `context_window` (INTEGER)

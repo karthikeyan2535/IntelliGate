@@ -37,7 +37,7 @@ Content-Type: application/json
   "id": "req_8b31f7c2a490",
   "object": "chat.completion",
   "created": 1731936000,
-  "model": "openai/gpt-4o-mini",
+  "model": "llama-3.3-70b-versatile",
   "choices": [
     {
       "index": 0,
@@ -58,8 +58,8 @@ Content-Type: application/json
 
 **Response Headers:**
 - `X-IntelliGate-Request-ID`: `req_8b31f7c2a490`
-- `X-IntelliGate-Provider`: `openai`
-- `X-IntelliGate-Model`: `gpt-4o-mini`
+- `X-IntelliGate-Provider`: `groq`
+- `X-IntelliGate-Model`: `llama-3.3-70b-versatile`
 - `X-IntelliGate-Cost-USD`: `0.00002190`
 - `X-IntelliGate-Cache`: `HIT` or `MISS`
 
@@ -76,8 +76,8 @@ Authorization: Bearer ig-live-your_virtual_key
 {
   "object": "list",
   "data": [
-    {"id": "gpt-4o", "object": "model", "created": 1731936000, "owned_by": "intelligate"},
     {"id": "claude-3-5-sonnet", "object": "model", "created": 1731936000, "owned_by": "intelligate"},
+    {"id": "llama-3.3-70b-versatile", "object": "model", "created": 1731936000, "owned_by": "intelligate"},
     {"id": "gemini-1.5-flash", "object": "model", "created": 1731936000, "owned_by": "intelligate"},
     {"id": "fast-model", "object": "model", "created": 1731936000, "owned_by": "intelligate"},
     {"id": "balanced-model", "object": "model", "created": 1731936000, "owned_by": "intelligate"},

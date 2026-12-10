@@ -1,126 +1,129 @@
-version: '3.8'
+﻿name: intelligate
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '3'
 
 services:
-  # ── Backend: IntelliGate FastAPI Gateway ────────────────────────────────────
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: intelligate-backend
-    restart: unless-stopped
-    ports:
-      - "8000:8000"
-    environment:
-      - ENVIRONMENT=production
-      - DEBUG=false
-      - DATABASE_URL=postgresql+asyncpg://intelligate:intelligate_secret_pass@postgres:5432/intelligate
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=${SECRET_KEY:-e3d5bfe7559507229598486a27b1d174a195c7c1e6b568271e204015e9b049f6}
-      - FERNET_KEY=${FERNET_KEY:-HPcCDO2RT6rJ1vRa3O3XtvlsyOaZG1yjHl0FUyUO32E=}
-      - CORS_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - intelligate-net
-
-  # ── Frontend: IntelliGate Next.js Dashboard ─────────────────────────────────
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: intelligate-frontend
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
-    depends_on:
-      - backend
-    networks:
-      - intelligate-net
-
-  # ── Database: PostgreSQL 17 with persistent volume ──────────────────────────
-  postgres:
-    image: postgres:17-alpine
-    container_name: intelligate-postgres
+  db:
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    platform: linux/amd64
     restart: unless-stopped
     environment:
-      - POSTGRES_USER=intelligate
-      - POSTGRES_PASSWORD=intelligate_secret_pass
-      - POSTGRES_DB=intelligate
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: intelligate
+      POSTGRES_DB: intelligate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Export POSTGRES_PASSWORD in the VM shell}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks: [database]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U intelligate -d intelligate"]
-      interval: 5s
+      test: [CMD-SHELL, 'pg_isready -U intelligate -d intelligate']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  runner:
+    image: intelligate-runner:${RELEASE_TAG:?Set RELEASE_TAG to the release commit}
+    build: ./runner
+    platform: linux/amd64
+    restart: unless-stopped
+    init: true
+    user: '10002:20000'
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1.0
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 64
+    ulimits:
+      nofile: {soft: 256, hard: 256}
+      core: 0
+    tmpfs:
+      - /work:rw,nosuid,nodev,size=128m,uid=10002,gid=20000,mode=0700
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10002,gid=20000,mode=0700
+    volumes:
+      - type: bind
+        source: /var/lib/intelligate/runner
+        target: /run/runner
+        bind: {create_host_path: false}
+    healthcheck:
+      test: [CMD, python, /opt/runner/healthcheck.py]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *logging
+
+  app:
+    image: intelligate-app:${RELEASE_TAG:?Set RELEASE_TAG to the release commit}
+    build: ./backend
+    platform: linux/amd64
+    restart: unless-stopped
+    init: true
+    user: '10001:20000'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2.0
+    mem_limit: 4g
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,uid=10001,gid=20000,mode=0700
+    environment:
+      ENVIRONMENT: production
+      DEBUG: 'false'
+      CODING_WORKFLOW_ENGINE: legacy
+      DATABASE_URL: postgresql+asyncpg://intelligate:${POSTGRES_PASSWORD:?Export POSTGRES_PASSWORD}@db:5432/intelligate
+      DATABASE_POOL_SIZE: '5'
+      DATABASE_MAX_OVERFLOW: '0'
+      REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-60}
+      ENABLED_MODELS: ${ENABLED_MODELS:?Set ENABLED_MODELS to configured model IDs}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    volumes:
+      - type: bind
+        source: /var/lib/intelligate/runner
+        target: /run/runner
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [database, web]
+    depends_on:
+      db: {condition: service_healthy}
+      runner: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -m, app.private_healthcheck]
+      interval: 15s
       timeout: 5s
       retries: 5
-    networks:
-      - intelligate-net
+      start_period: 120s
+    logging: *logging
 
-  # ── Cache & Rate Limiting: Redis 7.4 ─────────────────────────────────────────
-  redis:
-    image: redis:7.4-alpine
-    container_name: intelligate-redis
+  proxy:
+    image: intelligate-proxy:${RELEASE_TAG:?Set RELEASE_TAG to the release commit}
+    build:
+      context: .
+      dockerfile: deploy/proxy.Dockerfile
+    platform: linux/amd64
     restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy volatile-lru
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-    networks:
-      - intelligate-net
-
-  # ── Metrics: Prometheus ─────────────────────────────────────────────────────
-  prometheus:
-    image: prom/prometheus:v3.1.0
-    container_name: intelligate-prometheus
-    restart: unless-stopped
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    networks:
-      - intelligate-net
-
-  # ── Observability: Grafana ──────────────────────────────────────────────────
-  grafana:
-    image: grafana/grafana:11.4.0
-    container_name: intelligate-grafana
-    restart: unless-stopped
-    ports:
-      - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-      - GF_USERS_ALLOW_SIGN_UP=false
-    volumes:
-      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana_data:/var/lib/grafana
+      DOMAIN: ${DOMAIN:?Set the hostname pointing at this VM}
+      ACME_EMAIL: ${ACME_EMAIL:?Set the TLS certificate contact email}
+    ports: ['80:80', '443:443']
+    volumes: [caddy_data:/data, caddy_config:/config]
+    networks: [web]
     depends_on:
-      - prometheus
-    networks:
-      - intelligate-net
-
-volumes:
-  postgres_data:
-  redis_data:
-  prometheus_data:
-  grafana_data:
+      app: {condition: service_healthy}
+    logging: *logging
 
 networks:
-  intelligate-net:
-    driver: bridge
-
+  database: {internal: true}
+  web: {}
+volumes:
+  postgres_data: {}
+  caddy_data: {}
+  caddy_config: {}

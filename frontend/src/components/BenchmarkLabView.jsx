@@ -105,7 +105,6 @@ export default function BenchmarkLabView() {
               <option value="llama-3.3-70b-versatile">Groq Llama 3.3 70B</option>
               <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
               <option value="llama-3.1-8b-instant">Groq Llama 3.1 8B</option>
-              <option value="gpt-4o">OpenAI GPT-4o</option>
             </select>
           </div>
 

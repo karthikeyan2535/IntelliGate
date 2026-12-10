@@ -6,6 +6,7 @@ import pytest
 from app.routing.classifier import ComplexityLevel, TaskCategory, TaskClassifier
 from app.routing.engine import RoutingEngine, get_routing_engine
 from app.evaluation.profiles import ProfileManager, ModelPerformanceProfile
+from app.providers.registry import ProviderRegistry
 from decimal import Decimal
 
 
@@ -51,7 +52,7 @@ async def test_intelligent_routing_complex_task():
     
     assert decision.mode == "intelligent"
     assert decision.complexity == "complex"
-    assert decision.selected_model in ["gpt-4o", "llama-3.3-70b-versatile", "gemini-1.5-pro"]
+    assert decision.selected_model in ["llama-3.3-70b-versatile", "gemini-1.5-pro"]
     assert len(decision.fallback_candidates) >= 1
     assert "Intelligent Routing" in decision.reason
     assert len(decision.candidate_scores) > 0
@@ -68,7 +69,7 @@ async def test_intelligent_routing_simple_task():
     assert decision.mode == "intelligent"
     assert decision.complexity == "simple"
     # For simple tasks, high speed / low cost models win
-    assert decision.selected_model in ["llama-3.1-8b-instant", "gemini-1.5-flash", "gpt-4o-mini"]
+    assert decision.selected_model in ["llama-3.1-8b-instant", "gemini-1.5-flash"]
 
 
 @pytest.mark.asyncio
@@ -88,23 +89,51 @@ async def test_lowest_cost_routing_mode():
 async def test_direct_routing_mode():
     engine = RoutingEngine()
     prompt = "Translate this word to French."
-    decision = await engine.route(prompt=prompt, requested_model="gpt-4o", routing_mode="direct")
+    decision = await engine.route(prompt=prompt, requested_model="llama-3.3-70b-versatile", routing_mode="direct")
     
     assert decision.mode == "direct"
-    assert decision.selected_model == "gpt-4o"
+    assert decision.selected_model == "llama-3.3-70b-versatile"
     assert "Direct model requested" in decision.reason
 
 
+@pytest.mark.asyncio
+async def test_openai_models_are_not_available_for_direct_routing():
+    engine = RoutingEngine()
+    with pytest.raises(ValueError, match="unavailable or unsupported"):
+        await engine.route(
+            prompt="Do the task.",
+            requested_model="gpt-4o",
+            routing_mode="direct",
+        )
+
+
 def test_profile_manager_empirical_update():
+    assert all(profile.provider != "openai" for profile in ProfileManager.get_all())
     # Verify profile manager dynamically stores updated benchmark metrics
     ProfileManager.update_profile(
-        model_id="gpt-4o-mini",
+        model_id="gemini-1.5-flash",
         coding_score=0.88,
         reasoning_score=0.86,
         latency_ms=175.0,
     )
-    prof = ProfileManager.get("gpt-4o-mini")
+    prof = ProfileManager.get("gemini-1.5-flash")
     assert prof is not None
     assert prof.coding_quality == 0.88
     assert prof.reasoning_quality == 0.86
     assert prof.avg_latency_ms == 175.0
+
+
+def test_provider_registry_does_not_discover_openai_key(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-disabled")
+    registry = ProviderRegistry()
+
+    registry.ensure_initialized()
+
+    assert "openai" not in registry.all_providers()
+
+
+def test_provider_registry_rejects_openai_registration():
+    registry = ProviderRegistry()
+
+    with pytest.raises(ValueError, match="OpenAI provider is disabled"):
+        registry.register("openai", object())

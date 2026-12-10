@@ -10,7 +10,7 @@ import uuid
 from typing import List
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +20,7 @@ from app.database.base import get_db
 from app.database.models import Organization, Provider, ProviderStatus, User
 from app.providers.anthropic_provider import AnthropicProvider
 from app.providers.gemini_provider import GeminiProvider
-from app.providers.openai_provider import OpenAIProvider
+from app.providers.groq_provider import GroqProvider
 from app.providers.registry import provider_registry
 from app.schemas.providers import (
     ProviderCreateRequest,
@@ -46,6 +46,14 @@ async def create_provider(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    supported_provider_types = {"anthropic", "gemini", "groq"}
+    provider_type = payload.provider_type.lower()
+    if provider_type not in supported_provider_types:
+        raise HTTPException(
+            status_code=422,
+            detail="Unsupported provider type. Choose Anthropic, Gemini, or Groq.",
+        )
+
     # Verify org exists
     stmt = select(Organization).where(Organization.id == org_id)
     res = await db.execute(stmt)
@@ -58,7 +66,7 @@ async def create_provider(
     new_provider = Provider(
         organization_id=org_id,
         name=payload.name,
-        provider_type=payload.provider_type,
+        provider_type=provider_type,
         display_name=payload.display_name or payload.name,
         encrypted_api_key=encrypted_key,
         api_base_url=payload.api_base_url,
@@ -75,12 +83,12 @@ async def create_provider(
 
     # Register in runtime provider registry
     p_inst = None
-    if payload.provider_type == "anthropic":
+    if provider_type == "anthropic":
         p_inst = AnthropicProvider(api_key=payload.api_key, base_url=payload.api_base_url)
-    elif payload.provider_type == "gemini":
+    elif provider_type == "gemini":
         p_inst = GeminiProvider(api_key=payload.api_key)
     else:
-        p_inst = OpenAIProvider(api_key=payload.api_key, base_url=payload.api_base_url)
+        p_inst = GroqProvider(api_key=payload.api_key, base_url=payload.api_base_url)
 
     provider_registry.register(str(new_provider.id), p_inst)
     provider_registry.register(new_provider.name.lower(), p_inst)
@@ -163,7 +171,7 @@ async def update_provider(
 
 @router.delete(
     "/providers/{provider_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_200_OK,
     summary="Delete a provider",
 )
 async def delete_provider(
@@ -181,7 +189,7 @@ async def delete_provider(
     provider_registry.unregister(prov.name.lower())
     await db.delete(prov)
     await db.commit()
-    return None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

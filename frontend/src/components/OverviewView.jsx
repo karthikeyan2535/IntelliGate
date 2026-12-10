@@ -220,7 +220,6 @@ export default function OverviewView({ onNavigate }) {
                         { model: 'llama-3.3-70b-versatile', attempts: 18 },
                         { model: 'gemini-1.5-flash', attempts: 14 },
                         { model: 'llama-3.1-8b-instant', attempts: 9 },
-                        { model: 'gpt-4o', attempts: 5 },
                       ]
                 }
                 layout="vertical"

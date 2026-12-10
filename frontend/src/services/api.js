@@ -1,7 +1,6 @@
 // Native fetch-based HTTP client for IntelliGate
 
-const BASE_URL = '/api/v1';
-
+const BASE_URL = `${import.meta.env.VITE_API_BASE_URL || ''}/api/v1`;
 async function request(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
   const headers = {
@@ -18,7 +17,11 @@ async function request(endpoint, options = {}) {
     let errorMsg = `HTTP Error ${response.status}`;
     try {
       const errJson = await response.json();
-      errorMsg = errJson.detail || errJson.message || errorMsg;
+      const detail = errJson.detail || errJson.error?.message || errJson.message;
+      if (typeof detail === 'string') errorMsg = detail;
+      else if (Array.isArray(detail)) {
+        errorMsg = detail.map((item) => `${(item.loc || []).slice(1).join('.')}: ${item.msg}`).join('; ');
+      }
     } catch (_) {}
     const error = new Error(errorMsg);
     error.status = response.status;

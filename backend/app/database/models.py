@@ -311,7 +311,7 @@ class Provider(Base):
         nullable=False,
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    provider_type: Mapped[str] = mapped_column(String(50), nullable=False)  # openai, anthropic, etc.
+    provider_type: Mapped[str] = mapped_column(String(50), nullable=False)  # groq, anthropic, gemini, etc.
     display_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     api_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     api_base_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)

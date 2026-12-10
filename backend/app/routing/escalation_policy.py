@@ -169,7 +169,7 @@ class EscalationPolicy:
         return EscalationDecision(
             action=EscalationAction.ESCALATE_NEXT_MODEL,
             target_model_id=next_model["model_id"],
-            target_provider=next_model.get("provider_name", "openai"),
+            target_provider=next_model.get("provider_name", "groq"),
             reason=f"Failure ({last_attempt.status}) on {last_attempt.model_id}. Escalating to {next_model['model_id']}.",
             repair_prompt_feedback=feedback,
             excluded_models=list(attempted_model_ids),

@@ -6,7 +6,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -115,7 +115,7 @@ async def update_project(
     return project
 
 
-@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{project_id}", status_code=status.HTTP_200_OK)
 async def delete_project(
     org_id: uuid.UUID,
     project_id: uuid.UUID,
@@ -125,3 +125,5 @@ async def delete_project(
     await _require_org_role(org_id, current_user, db, OrgRole.OWNER, OrgRole.ADMIN)
     project = await _get_project_or_404(project_id, org_id, db)
     await db.delete(project)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

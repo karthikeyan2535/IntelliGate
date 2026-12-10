@@ -23,21 +23,36 @@ dependencies = [
   "tiktoken==0.8.0",
   "presidio-analyzer==2.2.355",
   "presidio-anonymizer==2.2.355",
-  "spacy==3.8.3",
+  "spacy==3.8.11",
   "opentelemetry-sdk==1.29.0",
   "opentelemetry-instrumentation-fastapi==0.50b0",
   "prometheus-client==0.21.1",
   "structlog==24.4.0",
   "python-multipart==0.0.20",
   "python-dotenv==1.0.1",
-  "anyio==4.7.0",
+  "anyio==4.10.0",
   "tenacity==9.0.0",
   "cachetools==5.5.0",
   "msgpack==1.1.0",
+  "beautifulsoup4==4.14.3",
+  "joblib==1.6.0",
+  "numpy==2.5.5",
+  "scipy==1.18.1",
+  "pandas==3.1.1",
+  "scikit-learn==1.9.1",
+  "lightgbm==4.7.0",
+  "sentence-transformers==6.3.0",
+  "torch==2.15.0",
+  "aiosqlite==0.22.1",
+  "render==1.9.0",
+  "onnxruntime==1.20.1",
+
 ]
 
 [project.optional-dependencies]
+graph = ["langgraph==1.0.5"]
 dev = [
+  "aiosqlite>=0.20,<1",
   "pytest==8.3.4",
   "pytest-asyncio==0.24.0",
   "pytest-cov==6.0.0",
@@ -53,3 +68,11 @@ testpaths = ["tests"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

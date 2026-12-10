@@ -113,7 +113,7 @@ class ProviderError(Exception):
 class BaseProvider(ABC):
     """Abstract base class every provider adapter must implement."""
 
-    provider_type: str  # e.g. "openai", "anthropic", "gemini"
+    provider_type: str  # e.g. "groq", "anthropic", "gemini"
 
     # ------------------------------------------------------------------
     # Core request methods

@@ -53,7 +53,6 @@ def apply_db_override():
     from tests.mocks import MockLLMProvider
 
     mock_p = MockLLMProvider()
-    provider_registry.register("openai", mock_p)
     provider_registry.register("anthropic", mock_p)
     provider_registry.register("gemini", mock_p)
 

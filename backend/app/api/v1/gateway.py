@@ -99,10 +99,16 @@ async def chat_completions(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Unified chat completion endpoint for OpenAI, Anthropic, Gemini, and OpenAI-compatible models.
+    OpenAI-compatible chat endpoint backed by configured Gemini and Groq models.
     Supports streaming Server-Sent Events, automatic fallbacks, retries, PII redaction, and atomic budgeting.
     """
     pipeline = get_gateway_pipeline()
+
+    if request.model.lower().startswith(("gpt-", "o1", "o3")):
+        raise HTTPException(
+            status_code=400,
+            detail="OpenAI models are disabled. Use a configured Gemini or Groq model.",
+        )
 
     # Model permission verification
     if vkey.allowed_models:
@@ -135,8 +141,6 @@ async def list_models(
         "intelligent",
         "lowest_cost",
         "auto",
-        "gpt-4o",
-        "gpt-4o-mini",
         "gemini-1.5-pro",
         "gemini-1.5-flash",
         "gemini-2.0-flash",
