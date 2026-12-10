@@ -71,7 +71,11 @@ class SemanticEmbedder:
                 return self._get_onnx_model(model_path)
             from sentence_transformers import SentenceTransformer
             # Load with local_files_only if possible, or download once
-            self._model = SentenceTransformer(model_path)
+            self._model = SentenceTransformer(
+                model_path,
+                cache_folder=os.environ.get("HF_HOME", "/tmp/huggingface"),
+                local_files_only=True,
+            )
             return self._model
         except Exception as e:
             # If offline or downloading failed, we will fall back to deterministic projection
