@@ -14,7 +14,7 @@ services:
       - key: PORT
         value: "10000"
       - key: EXECUTION_BACKEND
-        value: render_sandbox
+        value: disabled
       - key: DATABASE_POOL_SIZE
         value: "2"
       - key: DATABASE_MAX_OVERFLOW
@@ -29,14 +29,6 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
-      - key: RENDER_API_KEY
-        sync: false
-      - key: RENDER_WORKSPACE_ID
-        sync: false
-      - key: RENDER_SANDBOX_IMAGE
-        sync: false
-      - key: RENDER_SANDBOX_PLAN
-        value: 1c-2g
 
   - type: web
     name: intelligate-web
