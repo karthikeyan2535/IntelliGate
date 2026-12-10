@@ -38,7 +38,7 @@ services:
       - key: RENDER_SANDBOX_PLAN
         value: 1c-2g
 
-  - type: static
+  - type: static_site
     name: intelligate-web
     rootDir: frontend
     buildCommand: npm ci && npm run build
