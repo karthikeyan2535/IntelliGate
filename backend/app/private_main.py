@@ -106,6 +106,9 @@ def create_private_app(runner=None, validate_startup=True):
     elif os.environ.get("EXECUTION_BACKEND") == "disabled":
         from app.execution.disabled import DisabledExecutor
         isolated = DisabledExecutor()
+    elif os.environ.get("EXECUTION_BACKEND") == "piston":
+        from app.execution.piston import PistonExecutor
+        isolated = PistonExecutor()
     else:
         isolated = RemoteExecutor()
     enabled = {item.strip() for item in os.environ.get("ENABLED_MODELS", "").split(",") if item.strip()}
