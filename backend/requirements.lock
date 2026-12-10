@@ -163,7 +163,6 @@ httpx2==2.18.1
     #   render
 huggingface-hub==0.27.0
     # via
-    #   kernels
     #   sentence-transformers
     #   tokenizers
     #   transformers
@@ -198,8 +197,6 @@ jsonpointer==3.12
     # via
     #   jsonpatch
     #   langchain-core
-kernels==0.19.1
-    # via transformers
 langchain-core==1.9.3
     # via
     #   langgraph
