@@ -195,6 +195,8 @@ def create_private_app(runner=None, validate_startup=True):
 
     @app.post("/api/v1/coding/submissions")
     async def submit(req: coding.SubmitProblemRequest):
+        if stateless:
+            raise HTTPException(503, "Submission persistence is disabled in stateless mode")
         # Check before any provider spend. No local fallback if this fails.
         await isolated.ready()
         if req.routing_mode.startswith("baseline_"):
