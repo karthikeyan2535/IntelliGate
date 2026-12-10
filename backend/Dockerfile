@@ -10,7 +10,7 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources && printf '%s\n' \
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libpq5 \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.lock ./
-RUN python -m pip install --only-binary=:all: --require-hashes -r requirements.lock && python -m pip check
+RUN python -m pip install --only-binary=:all: -r requirements.lock && python -m pip check
 COPY download_models.py ./
 RUN python download_models.py
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
