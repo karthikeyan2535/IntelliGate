@@ -247,3 +247,125 @@ Browser
 ```
 
 IntelliGate’s defining behavior is the closed loop: **estimate difficulty, route, generate, execute, verify, diagnose, retry or finish under explicit budgets**.
+
+## 13. Interview-ready workflow explanation
+
+### One-sentence explanation
+
+IntelliGate is an agentic coding system whose **code-controlled controller** repeatedly selects an appropriate model, asks it for a solution, executes that solution against tests, and escalates with concrete failure diagnostics until it succeeds or a hard budget is reached.
+
+### Workflow diagram
+
+```mermaid
+flowchart TD
+    A[Problem + test cases] --> B[Validate request limits]
+    B --> C[Difficulty analysis]
+    C --> C1[Sentence-BERT 384d embedding]
+    C --> C2[Structured 24-feature vector]
+    C1 --> D[LightGBM quantile prediction]
+    C2 --> D
+    D --> E[Rating + uncertainty bounds + task family]
+    E --> F[Model router]
+    F --> G[Selected provider adapter]
+    G --> H[Generate code]
+    H --> I[JDoodle execution for Python/C++/Java]
+    I --> J{Tests pass?}
+    J -->|Yes| K[Return accepted solution + trace]
+    J -->|No| L[Classify failure and build diagnostics]
+    L --> M{Attempt, cost, latency limits?}
+    M -->|Continue| F
+    M -->|Stop| N[Return failure/partial result + trace]
+```
+
+### How to describe one request in an interview
+
+1. **Input:** the user provides a problem, language, test cases, and optional routing/budget settings.
+2. **Analysis:** IntelliGate extracts structured signals and computes an embedding. LightGBM predicts the expected difficulty and uncertainty interval.
+3. **Decision:** the router scores eligible models using empirical performance profiles, predicted difficulty, quality, cost, latency, and models already excluded after failures.
+4. **Action:** the selected provider adapter generates code. Provider-specific HTTP details stay behind IntelliGate’s own adapters.
+5. **Verification:** code is sent to the configured execution service and compared with expected outputs.
+6. **Adaptation:** compilation errors, runtime errors, timeouts, and wrong answers become targeted diagnostics for the next attempt.
+7. **Termination:** the controller returns as soon as the solution is accepted or a configured attempt/cost/latency limit is reached.
+
+## 14. Interview questions and answers
+
+### Why is IntelliGate agentic rather than a traditional workflow?
+
+It is agentic because the system maintains a changing execution state and adapts its next model/action based on observations from the previous action. A fixed workflow would call one model once and return its output. IntelliGate observes test results, excludes failed models, constructs failure-specific feedback, and changes the next generation attempt while respecting explicit budgets.
+
+The system is **bounded agentic**, not autonomous. It cannot invent new tools, change its safety policy, or spend indefinitely. The controller owns the state machine, and every transition is constrained by code.
+
+### Does the LLM decide the next action, or does your code?
+
+The code decides the next action. The LLM only generates a candidate solution and explanation. Routing, retry counts, model exclusion, execution, pass/fail classification, escalation, cost accounting, and stop conditions are deterministic application logic. This makes the behavior testable and prevents a provider from deciding to bypass verification or exceed a budget.
+
+### Why use LightGBM instead of an LLM for difficulty prediction?
+
+Difficulty prediction is a structured regression problem, not a generation problem. LightGBM is:
+
+- inexpensive and CPU-friendly at inference time;
+- deterministic and easy to benchmark;
+- effective on mixed numerical, categorical, and sparse problem features;
+- able to produce separate quantile models for median and uncertainty bounds;
+- independent of provider availability, API quotas, and prompt variability.
+
+The semantic signal still comes from a frozen Sentence-BERT embedding. LightGBM combines that embedding with structured constraints and produces a calibrated numeric estimate. An LLM could provide a useful heuristic, but it would add cost, latency, non-determinism, and a second provider dependency to every request.
+
+### How does the routing algorithm work?
+
+The router first filters the model profile registry by provider availability, enabled-model configuration, direct-selection policy, circuit state, and models excluded by earlier failures. It then estimates the utility of each candidate from empirical quality/solve probability, predicted problem difficulty, cost, latency, and uncertainty/risk weights. The selected candidate is the highest eligible utility under the remaining cost and latency budgets.
+
+After a failed attempt, the model is excluded for that request and the next eligible candidate receives the failure diagnostics. This is escalation based on evidence, not random retrying.
+
+### Explain the evaluation harness.
+
+The repository includes unit and integration tests for analysis, routing, accounting, provider secret transport, security boundaries, caching, circuit breakers, and coding workflow behavior. The coding harness mocks providers and execution results so the same problem can be run through legacy and LangGraph implementations and their outputs compared.
+
+The evaluation artifacts also include a held-out coding benchmark and ML difficulty evaluation. The harness records pass rate, pass@1, attempts, escalation rate, latency, token usage, cost, and difficulty-prediction metrics. It deliberately separates mocked repeatable evaluation from live-provider smoke tests, because live provider results can change with quota, model version, and network conditions.
+
+### How was the 71.4% cost reduction calculated?
+
+The reported reduction compares the average inference cost per verified accepted solution for IntelliGate’s routing policy against the selected baseline:
+
+```text
+cost reduction = (baseline cost - IntelliGate cost) / baseline cost × 100
+```
+
+Using the recorded benchmark averages of approximately `$0.00412` for the comparison baseline and `$0.00118` for IntelliGate:
+
+```text
+(0.00412 - 0.00118) / 0.00412 × 100 ≈ 71.4%
+```
+
+This is an inference-cost comparison, not a claim about total infrastructure cost or provider pricing in every deployment.
+
+### Is a dataset of 30 problems sufficient to establish that result?
+
+No. Thirty problems can demonstrate an experiment and expose workflow behavior, but it is too small to establish a general production-level cost reduction with high confidence. The result should be described as an observed result on that held-out sample, not a universal guarantee.
+
+A stronger claim would require a larger, stratified, contamination-controlled benchmark; fixed model versions; repeated trials; confidence intervals; provider and latency accounting; and a preregistered comparison policy. The project’s honest position is that the 71.4% number is useful evidence, not final scientific proof.
+
+### How does IntelliGate handle hallucinated code?
+
+It treats generated code as untrusted until it passes execution-based verification. The generator is constrained to return source code, but formatting constraints alone do not establish correctness. The code is compiled/interpreted by the execution backend and run against explicit test cases. Compilation errors, runtime errors, timeouts, and wrong answers are captured as structured diagnostics. Failed attempts are not marked accepted and are fed into a bounded repair/escalation loop.
+
+Hidden tests, adversarial inputs, and broader benchmark coverage are still necessary for stronger correctness guarantees. Passing the supplied tests is evidence of verification, not a proof of correctness for every possible input.
+
+### Why didn’t you use LangGraph as the production default?
+
+LangGraph is a good fit for making stateful nodes and transitions explicit, and IntelliGate includes a graph implementation plus parity tests. It was not selected as the production default for the first deployment for four reasons:
+
+1. **Behavior preservation:** the legacy loop was already working and had established difficulty, routing, generation, execution, retry, accounting, and database behavior.
+2. **Migration risk:** changing orchestration can alter exception propagation, state serialization, retry boundaries, timing, or when accounting is committed.
+3. **Dependency and memory cost:** LangGraph brings additional LangChain ecosystem dependencies even though IntelliGate intentionally keeps its own provider adapters.
+4. **Operational evidence:** the production release needed a small, predictable image and a proven path first. LangGraph should become the default only after parity tests cover accepted, retry, failure, and budget-limit cases on the same mocked inputs and after live smoke tests match.
+
+So the choice was conservative engineering, not a claim that LangGraph is incapable. The graph remains available behind `CODING_WORKFLOW_ENGINE=langgraph` for controlled testing and future migration.
+
+### How do you securely execute generated code?
+
+The application does not execute generated source in the FastAPI process. It delegates execution to the configured execution adapter. The current Render deployment uses JDoodle, a hosted execution service, so the generated code runs outside the backend process and the backend receives normalized results.
+
+The request is bounded by language-specific execution behavior, a hard request timeout, test-case limits, rate limits, concurrency limits, and workflow budgets. Provider secrets are server-side environment variables and are not passed to generated code or the browser.
+
+For a stronger isolation posture than the hosted demo, the project also contains local/remote sandbox adapters and a containerized runner design. Those should be deployed as a separate non-root, no-network runner service with CPU, memory, process, timeout, output, and process-tree limits. JDoodle is convenient for a public portfolio deployment, but it is a third-party trust boundary and should be described that way.
