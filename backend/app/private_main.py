@@ -210,15 +210,13 @@ def create_private_app(runner=None, validate_startup=True):
 
     @app.post("/api/v1/coding/submissions")
     async def submit(req: coding.SubmitProblemRequest):
-        if stateless:
-            raise HTTPException(503, "Submission persistence is disabled in stateless mode")
         # Check before any provider spend. No local fallback if this fails.
         await isolated.ready()
         if req.routing_mode.startswith("baseline_"):
             raise HTTPException(422, "Benchmark modes are disabled")
         if req.routing_mode == "direct" and req.target_model not in enabled:
             raise HTTPException(422, "Model is not enabled")
-        return await coding.submit_problem(req)
+        return await coding.submit_problem(req, persist=not stateless)
 
     @app.post("/api/v1/coding/verify")
     async def verify(req: VerifyRequest):

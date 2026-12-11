@@ -12,6 +12,7 @@ Orchestrates end-to-end coding problem verification lifecycle:
 from __future__ import annotations
 
 import datetime
+import uuid
 from typing import Dict, Any, List, Optional
 from sqlalchemy import select
 
@@ -45,6 +46,7 @@ class VerificationEngine:
         input_format: Optional[str] = "",
         output_format: Optional[str] = "",
         is_leetcode_style: bool = False,
+        persist: bool = True,
     ) -> Dict[str, Any]:
         # Keep the legacy path importable without the optional graph dependency.
         from app.core.config import settings
@@ -96,11 +98,14 @@ class VerificationEngine:
             total_test_cases=len(test_cases),
         )
 
-        async with AsyncSessionLocal() as session:
-            session.add(submission)
-            await session.commit()
-            await session.refresh(submission)
-            submission_id = submission.id
+        if persist:
+            async with AsyncSessionLocal() as session:
+                session.add(submission)
+                await session.commit()
+                await session.refresh(submission)
+                submission_id = submission.id
+        else:
+            submission_id = uuid.uuid4()
 
         total_cost = 0.0
         total_latency = 0
@@ -238,32 +243,33 @@ class VerificationEngine:
             attempts_data.append(attempt_dict)
 
             # Persist attempt to database
-            async with AsyncSessionLocal() as session:
-                attempt_db = CodingAttempt(
-                    submission_id=submission_id,
-                    attempt_number=attempt_num,
-                    model_id=routing_res.selected_model,
-                    provider_name=routing_res.provider_name,
-                    routing_reason=routing_res.decision_reason,
-                    generated_code=current_code,
-                    algorithm_explanation=gen_res.explanation,
-                    complexity_estimate=attempt_dict["complexity_estimate"],
-                    execution_status=exec_res.status,
-                    passed_tests=exec_res.passed_count,
-                    total_tests=exec_res.total_count,
-                    compiler_output=exec_res.compilation_output,
-                    runtime_stdout=exec_res.runtime_stdout,
-                    runtime_stderr=exec_res.runtime_stderr,
-                    error_message=exec_res.error_message,
-                    failed_cases_json=attempt_dict["failed_cases"],
-                    prompt_tokens=gen_res.prompt_tokens,
-                    completion_tokens=gen_res.completion_tokens,
-                    total_tokens=gen_res.total_tokens,
-                    cost_usd=gen_res.cost_usd,
-                    latency_ms=attempt_dict["latency_ms"],
-                )
-                session.add(attempt_db)
-                await session.commit()
+            if persist:
+                async with AsyncSessionLocal() as session:
+                    attempt_db = CodingAttempt(
+                        submission_id=submission_id,
+                        attempt_number=attempt_num,
+                        model_id=routing_res.selected_model,
+                        provider_name=routing_res.provider_name,
+                        routing_reason=routing_res.decision_reason,
+                        generated_code=current_code,
+                        algorithm_explanation=gen_res.explanation,
+                        complexity_estimate=attempt_dict["complexity_estimate"],
+                        execution_status=exec_res.status,
+                        passed_tests=exec_res.passed_count,
+                        total_tests=exec_res.total_count,
+                        compiler_output=exec_res.compilation_output,
+                        runtime_stdout=exec_res.runtime_stdout,
+                        runtime_stderr=exec_res.runtime_stderr,
+                        error_message=exec_res.error_message,
+                        failed_cases_json=attempt_dict["failed_cases"],
+                        prompt_tokens=gen_res.prompt_tokens,
+                        completion_tokens=gen_res.completion_tokens,
+                        total_tokens=gen_res.total_tokens,
+                        cost_usd=gen_res.cost_usd,
+                        latency_ms=attempt_dict["latency_ms"],
+                    )
+                    session.add(attempt_db)
+                    await session.commit()
 
             trace_stages.append({
                 "stage": f"attempt_{attempt_num}_verification",
@@ -313,22 +319,23 @@ class VerificationEngine:
                 })
 
         # Update final submission record in database
-        async with AsyncSessionLocal() as session:
-            stmt = select(CodingSubmission).where(CodingSubmission.id == submission_id)
-            res = await session.execute(stmt)
-            sub_rec = res.scalar_one()
+        if persist:
+            async with AsyncSessionLocal() as session:
+                stmt = select(CodingSubmission).where(CodingSubmission.id == submission_id)
+                res = await session.execute(stmt)
+                sub_rec = res.scalar_one()
 
-            sub_rec.status = final_status
-            sub_rec.final_solution_code = final_solution_code or current_code
-            sub_rec.initial_model = initial_model
-            sub_rec.final_model = attempts_data[-1]["model_id"] if attempts_data else None
-            sub_rec.total_attempts = len(attempts_data)
-            sub_rec.passed_test_cases = attempts_data[-1]["passed_tests"] if attempts_data else 0
-            sub_rec.total_test_cases = len(test_cases)
-            sub_rec.total_cost_usd = round(total_cost, 6)
-            sub_rec.total_latency_ms = total_latency
-            sub_rec.trace_json = {"stages": trace_stages}
-            await session.commit()
+                sub_rec.status = final_status
+                sub_rec.final_solution_code = final_solution_code or current_code
+                sub_rec.initial_model = initial_model
+                sub_rec.final_model = attempts_data[-1]["model_id"] if attempts_data else None
+                sub_rec.total_attempts = len(attempts_data)
+                sub_rec.passed_test_cases = attempts_data[-1]["passed_tests"] if attempts_data else 0
+                sub_rec.total_test_cases = len(test_cases)
+                sub_rec.total_cost_usd = round(total_cost, 6)
+                sub_rec.total_latency_ms = total_latency
+                sub_rec.trace_json = {"stages": trace_stages}
+                await session.commit()
 
         return {
             "submission_id": str(submission_id),

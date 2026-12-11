@@ -311,7 +311,7 @@ async def get_problem(problem_id: str) -> Dict[str, Any]:
 
 
 @router.post("/submissions", summary="Submit a problem to IntelliGate routing pipeline")
-async def submit_problem(req: SubmitProblemRequest) -> Dict[str, Any]:
+async def submit_problem(req: SubmitProblemRequest, persist: bool = True) -> Dict[str, Any]:
     try:
         test_case_dicts = [{"input": tc.input, "expected": tc.expected} for tc in req.test_cases]
         if not test_case_dicts:
@@ -331,6 +331,7 @@ async def submit_problem(req: SubmitProblemRequest) -> Dict[str, Any]:
             constraints=req.constraints,
             input_format=req.input_format,
             output_format=req.output_format,
+            persist=persist,
         )
         return result
     except Exception as e:
