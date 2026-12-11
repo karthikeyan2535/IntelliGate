@@ -2,6 +2,12 @@
 
 IntelliGate is a verification-driven, multi-provider LLM routing platform designed specifically for competitive programming and software engineering tasks. It analyzes programming problems, predicts continuous Codeforces difficulty ratings using Sentence-BERT embeddings and LightGBM quantile regression, selects models using empirical benchmark performance profiles, generates source code, verifies solutions through sandboxed execution, and escalates failed attempts to stronger models under configurable cost and latency constraints.
 
+## Live demo
+
+Try IntelliGate at **[intelligate-router.onrender.com](https://intelligate-router.onrender.com)**.
+
+The API health endpoint is available at [intelligate-api-k7ie.onrender.com/health](https://intelligate-api-k7ie.onrender.com/health).
+
 ---
 
 ## 1. Core Technical Contribution & Identity
